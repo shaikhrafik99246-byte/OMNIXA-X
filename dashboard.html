@@ -448,4 +448,73 @@ async function sendAI() {
   if (!result.ok) {
    const message =
     resultData.error ||
-    r
+    
+    resultData.message ||
+    resultData.details ||
+    "Request failed with status " + result.status;
+
+   throw new Error(
+    typeof message === "string"
+     ? message
+     : JSON.stringify(message)
+   );
+  }
+
+  const reply =
+   resultData.reply ||
+   resultData.text ||
+   resultData.output ||
+   resultData.response ||
+   resultData.candidates?.[0]?.content?.parts
+    ?.map(part => part.text)
+    .join("\n");
+
+  if (!reply) {
+   throw new Error("AI response was empty. Check your Edge Function.");
+  }
+
+  responseBox.textContent =
+   typeof reply === "string"
+    ? reply
+    : JSON.stringify(reply, null, 2);
+
+  status.textContent = "Response received successfully.";
+  status.className = "status-text ai-success";
+
+ } catch (error) {
+  responseBox.textContent = "Error: " + error.message;
+  status.textContent = "AI request failed.";
+  status.className = "status-text ai-error";
+
+ } finally {
+  sendButton.disabled = false;
+  sendButton.textContent = "Send to OMNIXA AI";
+ }
+}
+
+// LOGOUT
+document.getElementById("logoutBtn").addEventListener(
+ "click",
+ async function() {
+  if (!supabaseClient) return;
+
+  this.disabled = true;
+
+  const { error } = await supabaseClient.auth.signOut();
+
+  if (error) {
+   alert("Logout failed: " + error.message);
+   this.disabled = false;
+  } else {
+   window.location.replace("index.html#account");
+  }
+ }
+);
+
+// START DASHBOARD
+startDashboard();
+
+</script>
+</body>
+</html>
+
