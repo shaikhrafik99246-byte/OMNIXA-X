@@ -213,7 +213,8 @@ OMNIXA-X is currently in its prototype development stage. The service sections b
 const SUPABASE_URL = "https://jfzncidfatliflsehdfa.supabase.co";
 
 /* Apna existing Supabase Publishable Key yahan rakho */
-const SUPABASE_KEY = "sb_publishable_84vjZ1zwPm-YYwcE-3lczw_Hgz8vsit";
+const SUPABASE_KEY = sb_publishable_84vjZ1zwPm-YYwcE-3lczw_Hgz8vsit";
+ 
  
 
 /* Is URL ka slug deployed Edge Function se match hona chahiye */
@@ -224,7 +225,7 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_KEY 
 );
 
-let currentSession = null;
+let currentSession = null; 
 
 const loading = document.getElementById("loading");
 const dashboard = document.getElementById("dashboard");
