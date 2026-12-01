@@ -207,20 +207,21 @@ OMNIXA-X is currently in its prototype development stage. The service sections b
 <footer>OMNIXA-X | Cloud Computing & AI Infrastructure</footer>
 </div>
 </div>
-</div>
+</div> 
 
-<script>
+<script> 
 const SUPABASE_URL = "https://jfzncidfatliflsehdfa.supabase.co";
 
 /* Apna existing Supabase Publishable Key yahan rakho */
-const SUPABASE_KEY = "PASTE_YOUR_EXISTING_SUPABASE_PUBLISHABLE_KEY_HERE";
+const SUPABASE_KEY = "sb_publishable_84vjZ1zwPm-YYwcE-3lczw_Hgz8vsit";
+ 
 
 /* Is URL ka slug deployed Edge Function se match hona chahiye */
 const AI_ENDPOINT = SUPABASE_URL + "/functions/v1/dynamic-task";
 
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
-  SUPABASE_KEY
+  SUPABASE_KEY 
 );
 
 let currentSession = null;
