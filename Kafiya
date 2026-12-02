@@ -495,4 +495,75 @@ async function sendAI(){
   }
 
   if(!response.ok){
-   throw new Error(result.error || result.message || "
+     throw new Error(
+   result.error ||
+   result.message ||
+   "AI service error: " + response.status
+  );
+ }
+
+ if(
+  result.success !== true ||
+  typeof result.answer !== "string" ||
+  !result.answer.trim()
+ ){
+  throw new Error(
+   result.error ||
+   "AI service did not return a valid answer."
+  );
+ }
+
+ output.textContent = result.answer;
+
+ }catch(error){
+
+  if(error.name === "AbortError"){
+   output.textContent = "Request timed out. Please try again.";
+  }else if(error.message === "Failed to fetch"){
+   output.textContent =
+    "Connection failed. Check Edge Function URL and CORS settings.";
+  }else{
+   output.textContent = "Error: " + error.message;
+  }
+
+ }finally{
+  clearTimeout(timeout);
+  button.disabled = false;
+  button.textContent = "Send to OMNIXA AI";
+ }
+}
+
+/* RESTORE LOGIN SESSION */
+async function checkExistingSession(){
+ try{
+  const {data,error} = await supabaseClient.auth.getSession();
+
+  if(error) throw error;
+
+  if(data.session){
+   openDashboard(data.session);
+  }
+ }catch(error){
+  console.error("Session error:",error.message);
+ }
+}
+
+/* AUTH STATE */
+supabaseClient.auth.onAuthStateChange((event,session)=>{
+ if(event === "SIGNED_IN" && session){
+  openDashboard(session);
+ }
+
+ if(event === "SIGNED_OUT"){
+  currentSession = null;
+  document.getElementById("app").style.display = "none";
+  document.getElementById("publicSite").style.display = "block";
+ }
+});
+
+/* START */
+checkExistingSession();
+</script>
+
+</body>
+</html>
