@@ -309,7 +309,7 @@ const AI_ENDPOINT = SUPABASE_URL + "/functions/v1/rapid-service";
 
 const supabaseClient = window.supabase.createClient(
  SUPABASE_URL,
- SUPABASE_KEY = 
+ SUPABASE_KEY =
 );
 
 let mode = "login";
