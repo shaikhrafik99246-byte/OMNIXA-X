@@ -1,1 +1,346 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OMNIXA-X | The Infrastructure of Tomorrow</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#080e1b;--panel:#101a2c;--line:#263650;--blue:#3978f6;--text:#f1f5ff;--muted:#91a2bd}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:var(--bg);color:var(--text)}
+button,input,textarea{font:inherit}
+button{cursor:pointer}
+.primary{background:var(--blue);color:white;border:0;border-radius:9px;padding:13px 18px;font-weight:bold}
+.auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at top,#192d50,#080e1b 65%)}
+.auth-card{width:100%;max-width:430px;background:var(--panel);border:1px solid var(--line);padding:32px;border-radius:17px}
+.brand{font-size:27px;font-weight:800;letter-spacing:1px}
+.brand span{color:#6193ff}
+.tagline{color:var(--muted);font-size:11px;letter-spacing:2px;margin-top:8px}
+.auth-card h2{margin-top:30px;margin-bottom:8px}
+.auth-card p{color:var(--muted);line-height:1.6}
+.field{width:100%;padding:14px;margin-top:15px;border:1px solid var(--line);background:#0a1425;color:white;border-radius:9px;outline:none}
+.field:focus,.prompt:focus{border-color:var(--blue)}
+.full{width:100%;margin-top:18px}
+.switch{background:none;border:0;color:#82aaff;padding:5px}
+#authMessage{margin-top:15px;font-size:13px;color:#fbbf24}
+#app{display:none;min-height:100vh}
+.sidebar{position:fixed;top:0;bottom:0;left:0;width:250px;background:#0d1729;border-right:1px solid var(--line);padding:25px 17px;z-index:5}
+.sidebar .brand{font-size:22px}
+.sidebar .tagline{margin-bottom:30px}
+.nav-label{font-size:10px;color:#7185a6;letter-spacing:1.5px;margin:23px 10px 9px}
+.nav{display:flex;align-items:center;gap:12px;width:100%;padding:12px;margin:5px 0;border:0;border-radius:8px;background:transparent;color:#b9c7dc;text-align:left}
+.nav:hover,.nav.active{background:#1b3155;color:white}
+.main{margin-left:250px;min-height:100vh}
+.topbar{height:75px;padding:0 28px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);background:#0c1628}
+.topbar p{color:var(--muted);font-size:12px;margin-top:5px}
+.account{display:flex;align-items:center;gap:12px;font-size:13px}
+.logout{background:#1b2a43;border:1px solid var(--line);color:white;padding:10px 14px;border-radius:8px}
+.menu-toggle{display:none;background:#1b2a43;color:white;border:1px solid var(--line);padding:9px;border-radius:8px}
+.page{padding:30px;max-width:1400px;margin:auto}
+.heading{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap;margin-bottom:25px}
+.heading h1{font-size:25px;margin-bottom:8px}
+.heading p{color:var(--muted);font-size:14px}
+.status{color:#34d399;font-size:12px;background:#0c3029;padding:8px 12px;border-radius:20px}
+.hero{padding:27px;border:1px solid #294a7b;border-radius:14px;background:linear-gradient(110deg,#142e55,#13213a);margin-bottom:24px}
+.hero h2{font-size:22px;margin-bottom:10px}
+.hero p{color:#bdcce4;line-height:1.6}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);padding:21px;border-radius:12px}
+.card h3{font-size:16px;margin-bottom:9px}
+.card p{font-size:13px;color:var(--muted);line-height:1.6}
+.card-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:10px;background:#1b3155;font-size:19px;margin-bottom:17px}
+.card .small-status{display:block;margin-top:14px;color:#91b6ff;font-size:11px}
+.section{display:none}
+.section.active{display:block}
+.section-title{font-size:19px;margin:28px 0 16px}
+.prompt-card{margin-top:22px}
+.prompt{width:100%;min-height:120px;resize:vertical;padding:15px;background:#091426;color:white;border:1px solid var(--line);border-radius:10px;outline:none}
+.ai-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+.ai-note{font-size:12px;color:var(--muted)}
+.output{margin-top:18px;padding:17px;border-radius:10px;background:#091426;border:1px solid var(--line);min-height:65px;white-space:pre-wrap;line-height:1.7;overflow-wrap:anywhere}
+.info{margin-top:20px;padding:17px;background:#101e34;border:1px solid var(--line);border-radius:10px;color:#b8c8e0;font-size:13px;line-height:1.7}
+.profile{display:flex;align-items:center;gap:15px;padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.avatar{width:45px;height:45px;border-radius:50%;display:grid;place-items:center;background:#24477c;font-weight:bold}
+.sidebar-bottom{position:absolute;bottom:20px;left:20px;color:#7185a6;font-size:11px;line-height:1.7}
+.overlay{display:none}
+@media(max-width:800px){
+.sidebar{transform:translateX(-100%);transition:.25s}
+.sidebar.open{transform:translateX(0)}
+.main{margin-left:0}
+.menu-toggle{display:block}
+.topbar{padding:0 15px}
+.page{padding:20px 15px}
+.account span{display:none}
+.overlay.show{display:block;position:fixed;inset:0;background:#0009;z-index:4}
+}
+@media(max-width:480px){.auth-card{padding:24px}.heading h1{font-size:22px}.hero{padding:20px}}
+</style>
+</head>
+<body>
+
+<div class="auth" id="authPage">
+<div class="auth-card">
+<div class="brand">OMNIXA<span>-X</span></div>
+<div class="tagline">THE INFRASTRUCTURE OF TOMORROW</div>
+<h2 id="authTitle">Welcome back</h2>
+<p id="authDescription">Sign in to your OMNIXA-X account.</p>
+<form id="authForm">
+<input class="field" id="email" type="email" placeholder="Email address" autocomplete="email" required>
+<input class="field" id="password" type="password" placeholder="Password" autocomplete="current-password" minlength="6" required>
+<button class="primary full" id="authButton" type="submit">Login</button>
+</form>
+<div id="authMessage"></div>
+<p style="margin-top:20px;font-size:13px">
+<span id="switchText">New to OMNIXA-X?</span>
+<button class="switch" id="switchButton" type="button" onclick="toggleAuth()">Create account</button>
+</p>
+</div>
+</div>
+
+<div id="app">
+<div class="overlay" id="overlay" onclick="closeSidebar()"></div>
+<aside class="sidebar" id="sidebar">
+<div class="brand">OMNIXA<span>-X</span></div>
+<div class="tagline">THE INFRASTRUCTURE OF TOMORROW</div>
+<div class="nav-label">PLATFORM</div>
+<button class="nav active" onclick="showSection('overview',this)">⌂ Overview</button>
+<button class="nav" onclick="showSection('workspace',this)">▣ Workspace</button>
+<button class="nav" onclick="showSection('ai',this)">✧ AI Studio</button>
+<button class="nav" onclick="showSection('cloud',this)">☁ Cloud Services</button>
+<div class="nav-label">MANAGEMENT</div>
+<button class="nav" onclick="showSection('projects',this)">◫ My Projects</button>
+<button class="nav" onclick="showSection('activity',this)">◷ Activity Center</button>
+<div class="nav-label">PREFERENCES</div>
+<button class="nav" onclick="showSection('settings',this)">⚙ Settings</button>
+<div class="sidebar-bottom">A ROCKSTAR TECHNOLOGIES PROJECT<br>Powerful Technology. One Platform.</div>
+</aside>
+
+<main class="main">
+<header class="topbar">
+<div style="display:flex;align-items:center;gap:12px">
+<button class="menu-toggle" onclick="openSidebar()">☰</button>
+<div><strong>OMNIXA-X</strong><p>Platform Dashboard</p></div>
+</div>
+<div class="account"><span id="userEmail"></span><button class="logout" onclick="logout()">Logout</button></div>
+</header>
+
+<div class="page">
+<section class="section active" id="overview">
+<div class="heading"><div><h1>Overview</h1><p>Welcome to your cloud infrastructure workspace.</p></div><div class="status">● Platform Online</div></div>
+<div class="hero"><h2>The Infrastructure of Tomorrow</h2><p>Welcome to <strong>OMNIXA-X</strong> — your workspace for AI services, cloud infrastructure and developer tools.</p></div>
+<h2 class="section-title">Platform Services</h2>
+<div class="grid">
+<div class="card"><div class="card-icon">✧</div><h3>AI Services</h3><p>Explore intelligent AI services through OMNIXA Intelligence.</p><span class="small-status">AI Playground available</span></div>
+<div class="card"><div class="card-icon">☁</div><h3>Cloud Storage</h3><p>Manage your files and cloud storage workspace.</p><span class="small-status">Setup in progress</span></div>
+<div class="card"><div class="card-icon">▤</div><h3>App Hosting</h3><p>Application hosting infrastructure.</p><span class="small-status">Coming soon</span></div>
+<div class="card"><div class="card-icon">◈</div><h3>Computing</h3><p>Computing resources and infrastructure.</p><span class="small-status">Coming soon</span></div>
+</div>
+</section>
+
+<section class="section" id="workspace">
+<div class="heading"><div><h1>Workspace</h1><p>Your central work environment.</p></div></div>
+<div class="grid">
+<div class="card"><div class="card-icon">▣</div><h3>My Workspace</h3><p>Your personal OMNIXA-X workspace.</p></div>
+<div class="card"><div class="card-icon">📁</div><h3>Files</h3><p>Cloud file management will be available here.</p></div>
+</div>
+</section>
+
+<section class="section" id="ai">
+<div class="heading"><div><h1>AI Studio</h1><p>Explore AI services and intelligent infrastructure.</p></div><div class="status">● AI Service</div></div>
+<div class="hero"><h2>OMNIXA INTELLIGENCE</h2><p>Your intelligent workspace, powered by the OMNIXA-X AI service.</p></div>
+<div class="grid">
+<div class="card"><div class="card-icon">✧</div><h3>AI Playground</h3><p>Ask questions and receive AI-generated responses.</p></div>
+<div class="card"><div class="card-icon">◈</div><h3>Model Explorer</h3><p>Explore available AI models.</p><span class="small-status">In development</span></div>
+<div class="card"><div class="card-icon">⌘</div><h3>API Center</h3><p>API management workspace.</p><span class="small-status">In development</span></div>
+<div class="card"><div class="card-icon">▥</div><h3>Usage & Monitoring</h3><p>Monitor AI service usage.</p><span class="small-status">In development</span></div>
+</div>
+<div class="card prompt-card">
+<h3>✧ OMNIXA AI Playground</h3>
+<p style="margin:8px 0 17px">Ask OMNIXA AI anything.</p>
+<textarea class="prompt" id="aiPrompt" placeholder="Type your question here..."></textarea>
+<div class="ai-actions"><span class="ai-note">OMNIXA AI · Intelligent Assistant</span><button class="primary" id="aiButton" onclick="sendAI()">Send to OMNIXA AI</button></div>
+<div class="output" id="aiOutput">Your AI response will appear here.</div>
+</div>
+</section>
+
+<section class="section" id="cloud">
+<div class="heading"><div><h1>Cloud Services</h1><p>Explore the OMNIXA-X cloud infrastructure.</p></div></div>
+<div class="grid">
+<div class="card"><div class="card-icon">☁</div><h3>Cloud Storage</h3><p>Store and manage files in your cloud workspace.</p><span class="small-status">Setup in progress</span></div>
+<div class="card"><div class="card-icon">◈</div><h3>Cloud Computing</h3><p>Computing infrastructure and resources.</p><span class="small-status">Coming soon</span></div>
+<div class="card"><div class="card-icon">▤</div><h3>App Hosting</h3><p>Host applications and projects.</p><span class="small-status">Coming soon</span></div>
+<div class="card"><div class="card-icon">⌘</div><h3>Developer Tools</h3><p>Tools for developers and builders.</p><span class="small-status">Coming soon</span></div>
+<div class="card"><div class="card-icon">▥</div><h3>Data Analytics</h3><p>Data insights and analytics workspace.</p><span class="small-status">Coming soon</span></div>
+</div>
+</section>
+
+<section class="section" id="projects">
+<div class="heading"><div><h1>My Projects</h1><p>Manage your platform projects.</p></div></div>
+<div class="card"><h3>Project Workspace</h3><p>Your project management features are being developed.</p></div>
+</section>
+
+<section class="section" id="activity">
+<div class="heading"><div><h1>Activity Center</h1><p>Platform activity and updates.</p></div></div>
+<div class="card"><h3>Recent Activity</h3><p>Your activity history will appear here when activity tracking is connected.</p></div>
+</section>
+
+<section class="section" id="settings">
+<div class="heading"><div><h1>Settings</h1><p>Manage your account information.</p></div></div>
+<div class="profile"><div class="avatar">O</div><div><h3>OMNIXA-X Account</h3><p id="settingsEmail" style="font-size:13px"></p></div></div>
+<div class="info">Account authentication is provided by Supabase.<br>OMNIXA-X is a Rockstar Technologies project.</div>
+</section>
+</div>
+</main>
+</div>
+
+<script>
+const SUPABASE_URL="https://jfzncidfatliflsehdfa.supabase.co";
+const SUPABASE_KEY="sb_publishable_84vjZ1zwPm-YYwcE-3lczw_Hgz8vsit";
+const AI_ENDPOINT=SUPABASE_URL+"/functions/v1/swift-responder";
+
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
+auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+});
+
+let isSignup=false;
+
+function authMessage(text){
+document.getElementById("authMessage").textContent=text;
+}
+
+function toggleAuth(){
+isSignup=!isSignup;
+document.getElementById("authTitle").textContent=isSignup?"Create your account":"Welcome back";
+document.getElementById("authDescription").textContent=isSignup?"Join the OMNIXA-X platform.":"Sign in to your OMNIXA-X account.";
+document.getElementById("authButton").textContent=isSignup?"Create Account":"Login";
+document.getElementById("switchText").textContent=isSignup?"Already have an account?":"New to OMNIXA-X?";
+document.getElementById("switchButton").textContent=isSignup?"Login":"Create account";
+document.getElementById("password").autocomplete=isSignup?"new-password":"current-password";
+authMessage("");
+}
+
+document.getElementById("authForm").addEventListener("submit",async function(e){
+e.preventDefault();
+const email=document.getElementById("email").value.trim();
+const password=document.getElementById("password").value;
+const button=document.getElementById("authButton");
+
+if(!email||!password){authMessage("Please enter your email and password.");return;}
+button.disabled=true;
+button.textContent="Please wait...";
+authMessage("");
+
+try{
+let result;
+if(isSignup){
+result=await supabaseClient.auth.signUp({email,password});
+}else{
+result=await supabaseClient.auth.signInWithPassword({email,password});
+}
+if(result.error)throw result.error;
+if(isSignup&&!result.data.session){
+authMessage("Account created. Please check your email if confirmation is required.");
+return;
+}
+if(result.data.session)showDashboard(result.data.session);
+}catch(error){
+authMessage(error.message||"Authentication failed.");
+}finally{
+button.disabled=false;
+button.textContent=isSignup?"Create Account":"Login";
+}
+});
+
+function showDashboard(session){
+document.getElementById("authPage").style.display="none";
+document.getElementById("app").style.display="block";
+const email=session.user.email||"Account";
+document.getElementById("userEmail").textContent=email;
+document.getElementById("settingsEmail").textContent=email;
+}
+
+async function restoreSession(){
+const {data,error}=await supabaseClient.auth.getSession();
+if(error){console.error("Session error:",error);return;}
+if(data.session)showDashboard(data.session);
+}
+
+supabaseClient.auth.onAuthStateChange((event,session)=>{
+if(session)showDashboard(session);
+else{
+document.getElementById("app").style.display="none";
+document.getElementById("authPage").style.display="flex";
+}
+});
+
+async function logout(){
+await supabaseClient.auth.signOut();
+document.getElementById("app").style.display="none";
+document.getElementById("authPage").style.display="flex";
+}
+
+function showSection(id,button){
+document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
+document.getElementById(id).classList.add("active");
+document.querySelectorAll(".nav").forEach(n=>n.classList.remove("active"));
+if(button)button.classList.add("active");
+closeSidebar();
+}
+
+function openSidebar(){
+document.getElementById("sidebar").classList.add("open");
+document.getElementById("overlay").classList.add("show");
+}
+
+function closeSidebar(){
+document.getElementById("sidebar").classList.remove("open");
+document.getElementById("overlay").classList.remove("show");
+}
+
+async function sendAI(){
+const prompt=document.getElementById("aiPrompt").value.trim();
+const output=document.getElementById("aiOutput");
+const button=document.getElementById("aiButton");
+if(!prompt){output.textContent="Please enter a question.";return;}
+
+button.disabled=true;
+button.textContent="Processing...";
+output.textContent="OMNIXA AI is thinking...";
+
+try{
+const {data,error}=await supabaseClient.auth.getSession();
+if(error)throw new Error(error.message);
+if(!data.session)throw new Error("Please login again to use OMNIXA AI.");
+
+const aiPrompt="You are OMNIXA AI, the official AI assistant of OMNIXA-X, a cloud and AI infrastructure platform by Rockstar Technologies. Identify yourself as OMNIXA AI when asked who you are. Do not claim to be Google or made by Google. Answer in the same language as the user. Be helpful, clear and accurate.\n\nUser message: "+prompt;
+
+const response=await fetch(AI_ENDPOINT,{
+method:"POST",
+headers:{
+"Content-Type":"application/json",
+"apikey":SUPABASE_KEY,
+"Authorization":"Bearer "+data.session.access_token
+},
+body:JSON.stringify({prompt:aiPrompt})
+});
+
+const result=await response.json();
+if(!response.ok)throw new Error(result.error||"AI service request failed.");
+if(result.success&&result.answer)output.textContent=result.answer;
+else throw new Error(result.error||"AI response was not received.");
+}catch(error){
+console.error("OMNIXA AI error:",error);
+output.textContent="Error: "+error.message;
+}finally{
+button.disabled=false;
+button.textContent="Send to OMNIXA AI";
+}
+}
+
+restoreSession();
+</script>
+</body>
+  </html>
+  
