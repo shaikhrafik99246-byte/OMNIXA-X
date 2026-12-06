@@ -456,4 +456,75 @@ box.appendChild(empty);
 }else{
 currentMessages.forEach(msg=>{
 const bubble=document.createElement("div");
-bubble.className="message "+(msg.role=
+(msg.role==="user"?"user":"assistant");
+const content=document.createElement("div");
+content.className="message-content";
+content.textContent=msg.content||msg.text||"";
+bubble.appendChild(content);
+box.appendChild(bubble);
+});
+}
+box.scrollTop=box.scrollHeight;
+}
+
+async function sendMessage(){
+const input=document.getElementById("messageInput");
+const prompt=input.value.trim();
+if(!prompt)return;
+
+currentMessages.push({
+role:"user",
+content:prompt
+});
+input.value="";
+renderMessages();
+
+try{
+const {data:{session}}=await db.auth.getSession();
+
+if(!session){
+throw new Error("Please login again.");
+}
+
+const response=await fetch(AI_ENDPOINT,{
+method:"POST",
+headers:{
+"Content-Type":"application/json",
+"Authorization":"Bearer "+session.access_token,
+"apikey":SUPABASE_KEY
+},
+body:JSON.stringify({
+message:prompt,
+prompt:prompt
+})
+});
+
+const result=await response.json();
+
+if(!response.ok||result.success===false){
+throw new Error(result.error||"AI request failed");
+}
+
+currentMessages.push({
+role:"assistant",
+content:result.answer||"No response received."
+});
+
+}catch(error){
+currentMessages.push({
+role:"assistant",
+content:"Error: "+error.message
+});
+}
+
+renderMessages();
+}
+
+document.getElementById("sendBtn").addEventListener("click",sendMessage);
+
+document.getElementById("messageInput").addEventListener("keydown",function(e){
+if(e.key==="Enter"&&!e.shiftKey){
+e.preventDefault();
+sendMessage();
+}
+});
