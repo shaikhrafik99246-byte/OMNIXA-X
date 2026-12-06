@@ -452,7 +452,7 @@ $("chatForm").onsubmit=async e=>{
 async function loadProjects(){
  if(!currentUser)return;
  const {data,error}=await db.from("omnixa_projects").select("*").eq("user_id",currentUser.id).order("created_at",{ascending:false});
- if(error){console.erro
+ if(error){console.error(error);return;}
 const projects=data||[];
 document.getElementById("projectCount").textContent=projects.length;
 document.getElementById("workspaceCount").textContent=projects.length;
