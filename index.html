@@ -476,3 +476,123 @@ const projectHTML=projects.length
 document.getElementById("projectList").innerHTML=projectHTML;
 document.getElementById("workspaceProjects").innerHTML=projectHTML;
  }
+async function createProject(e){
+ e.preventDefault();
+ if(!currentUser)return;
+
+ const name=$("projectName").value.trim();
+ const description=$("projectDesc").value.trim();
+ const status=$("projectStatus").value;
+
+ if(!name)return;
+
+ const {error}=await db.from("omnixa_projects").insert({
+  user_id:currentUser.id,
+  name,
+  description,
+  status
+ });
+
+ if(error){
+  alert(error.message);
+  return;
+ }
+
+ $("projectForm").reset();
+ await loadProjects();
+ addActivity("Created project: "+name);
+}
+
+async function createWorkspaceProject(e){
+ e.preventDefault();
+ if(!currentUser)return;
+
+ const name=$("workspaceName").value.trim();
+ const description=$("workspaceDesc").value.trim();
+
+ if(!name)return;
+
+ const {error}=await db.from("omnixa_projects").insert({
+  user_id:currentUser.id,
+  name,
+  description,
+  status:"Active"
+ });
+
+ if(error){
+  alert(error.message);
+  return;
+ }
+
+ $("workspaceForm").reset();
+ await loadProjects();
+ addActivity("Created project: "+name);
+}
+
+async function editProject(id){
+ const {data,error}=await db.from("omnixa_projects")
+  .select("*")
+  .eq("id",id)
+  .eq("user_id",currentUser.id)
+  .single();
+
+ if(error||!data)return;
+
+ const name=prompt("New project name:",data.name);
+ if(name===null||!name.trim())return;
+
+ const description=prompt("Project description:",data.description||"");
+ if(description===null)return;
+
+ const {error:updateError}=await db.from("omnixa_projects")
+  .update({
+   name:name.trim(),
+   description:description.trim(),
+   updated_at:new Date().toISOString()
+  })
+  .eq("id",id)
+  .eq("user_id",currentUser.id);
+
+ if(updateError){
+  alert(updateError.message);
+  return;
+ }
+
+ await loadProjects();
+ addActivity("Updated project: "+name);
+}
+
+async function deleteProject(id){
+ if(!confirm("Delete this project?"))return;
+
+ const {error}=await db.from("omnixa_projects")
+  .delete()
+  .eq("id",id)
+  .eq("user_id",currentUser.id);
+
+ if(error){
+  alert(error.message);
+  return;
+ }
+
+ await loadProjects();
+ addActivity("Deleted a project");
+}
+
+function addActivity(message){
+ const list=$("activityList");
+ const empty=list.querySelector(".empty");
+ if(empty)empty.remove();
+
+ const item=document.createElement("div");
+ item.className="project";
+ item.textContent=message+" • "+new Date().toLocaleString();
+ list.prepend(item);
+}
+
+$("projectForm").addEventListener("submit",createProject);
+$("workspaceForm").addEventListener("submit",createWorkspaceProject);
+
+</script>
+</body>
+</html>
