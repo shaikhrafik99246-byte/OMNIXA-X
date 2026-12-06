@@ -453,3 +453,26 @@ async function loadProjects(){
  if(!currentUser)return;
  const {data,error}=await db.from("omnixa_projects").select("*").eq("user_id",currentUser.id).order("created_at",{ascending:false});
  if(error){console.erro
+const projects=data||[];
+document.getElementById("projectCount").textContent=projects.length;
+document.getElementById("workspaceCount").textContent=projects.length;
+
+const projectHTML=projects.length
+? projects.map(p=>`
+ <div class="project-card">
+  <div>
+   <h3>${escapeHTML(p.name)}</h3>
+   <p>${escapeHTML(p.description||"No description")}</p>
+   <small>${escapeHTML(p.status||"Active")}</small>
+  </div>
+  <div class="project-actions">
+   <button onclick="editProject('${p.id}')">Edit</button>
+   <button onclick="deleteProject('${p.id}')">Delete</button>
+  </div>
+ </div>
+`).join("")
+: "<p>No projects yet. Create your first project.</p>";
+
+document.getElementById("projectList").innerHTML=projectHTML;
+document.getElementById("workspaceProjects").innerHTML=projectHTML;
+ }
