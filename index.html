@@ -462,3 +462,235 @@ if(!currentUser)return;
 
 const {data,error}=await db.from("omnixa_chats")
 .select("id,
+
+title,messages,updated_at")
+.order("updated_at",{ascending:false});
+
+if(error){
+console.error("Chat history load error:",error);
+document.getElementById("chatStatus").textContent=
+"Chat history load nahi hui. Supabase table aur policies check karo.";
+return;
+}
+
+chats=data||[];
+renderHistory();
+}
+
+function renderHistory(){
+const list=document.getElementById("historyList");
+list.innerHTML="";
+
+if(!chats.length){
+const empty=document.createElement("p");
+empty.className="muted";
+empty.textContent="No saved chats yet.";
+list.appendChild(empty);
+return;
+}
+
+chats.forEach(chat=>{
+const button=document.createElement("button");
+button.className="history-item"+
+(chat.id===currentChatId?" selected":"");
+button.textContent=chat.title||"New Chat";
+button.title=chat.title||"New Chat";
+button.onclick=()=>openChat(chat.id);
+list.appendChild(button);
+});
+}
+
+function newChat(){
+currentChatId=null;
+currentMessages=[];
+chatTitle="New Chat";
+renderMessages();
+renderHistory();
+document.getElementById("chatInput").focus();
+document.getElementById("chatStatus").textContent="New conversation";
+}
+
+function openChat(id){
+const chat=chats.find(item=>item.id===id);
+if(!chat)return;
+
+currentChatId=chat.id;
+chatTitle=chat.title||"New Chat";
+currentMessages=Array.isArray(chat.messages)?chat.messages:[];
+renderMessages();
+renderHistory();
+}
+
+async function saveChat(){
+if(!currentUser)return null;
+
+const payload={
+user_id:currentUser.id,
+title:chatTitle,
+messages:currentMessages,
+updated_at:new Date().toISOString()
+};
+
+let result;
+
+if(currentChatId){
+result=await db.from("omnixa_chats")
+.update(payload)
+.eq("id",currentChatId)
+.select("id")
+.single();
+}else{
+result=await db.from("omnixa_chats")
+.insert(payload)
+.select("id")
+.single();
+}
+
+if(result.error){
+console.error("Chat save error:",result.error);
+document.getElementById("chatStatus").textContent=
+"Chat save failed. Check Supabase table and policies.";
+return null;
+}
+
+currentChatId=result.data.id;
+await loadChats();
+renderHistory();
+return currentChatId;
+}
+
+function handleChatKey(event){
+if(event.key==="Enter"&&!event.shiftKey){
+event.preventDefault();
+sendAI();
+}
+}
+
+async function sendAI(){
+if(sending)return;
+
+const input=document.getElementById("chatInput");
+const button=document.getElementById("sendButton");
+const status=document.getElementById("chatStatus");
+const prompt=input.value.trim();
+
+if(!prompt)return;
+if(!currentUser){
+status.textContent="Please login again.";
+return;
+}
+
+sending=true;
+button.disabled=true;
+button.textContent="Thinking...";
+input.disabled=true;
+
+if(!currentMessages.length){
+chatTitle=prompt.length>32
+?prompt.slice(0,32)+"..."
+:prompt;
+}
+
+currentMessages.push({role:"user",content:prompt});
+input.value="";
+renderMessages();
+
+const typing=document.createElement("div");
+typing.className="message ai";
+typing.id="typingIndicator";
+typing.textContent="OMNIXA AI is thinking...";
+document.getElementById("messages").appendChild(typing);
+
+try{
+await saveChat();
+
+const {data:sessionData,error:sessionError}=await db.auth.getSession();
+if(sessionError)throw sessionError;
+
+const token=sessionData.session?.access_token;
+if(!token)throw new Error("Login session expired. Please login again.");
+
+const creatorInstruction=
+"You are OMNIXA AI, the official AI assistant for OMNIXA-X, a cloud and AI infrastructure platform by Rockstar Technologies. "+
+"If a user asks who created you, who made you, or who is your creator, answer: "+
+"I was created by Kafiya, the founder of Rockstar Technologies. OMNIXA-X is a project of Rockstar Technologies. "+
+"Do not repeat your introduction unless the user asks. Answer naturally in the same language as the user. "+
+"Be helpful, accurate, and clear. Do not claim unfinished platform features are operational.";
+
+const response=await fetch(AI_ENDPOINT,{
+method:"POST",
+headers:{
+"Content-Type":"application/json",
+"Authorization":"Bearer "+token,
+"apikey":SUPABASE_KEY
+},
+body:JSON.stringify({
+prompt:creatorInstruction+"\n\nUser message: "+prompt
+})
+});
+
+const raw=await response.text();
+let result;
+
+try{
+result=JSON.parse(raw);
+}catch{
+throw new Error("Invalid AI server response: "+raw.slice(0,180));
+}
+
+if(!response.ok){
+throw new Error(result.error||result.message||
+"AI request failed ("+response.status+")");
+}
+
+if(result.success===false){
+throw new Error(result.error||"AI service returned an error.");
+}
+
+const answer=result.answer||result.response||
+result.output||result.text;
+
+if(!answer){
+throw new Error("AI response was empty. Check Edge Function response.");
+}
+
+document.getElementById("typingIndicator")?.remove();
+
+currentMessages.push({
+role:"assistant",
+content:String(answer)
+});
+
+renderMessages();
+await saveChat();
+
+status.textContent="Conversation saved to your account.";
+
+}catch(err){
+document.getElementById("typingIndicator")?.remove();
+
+currentMessages.push({
+role:"assistant",
+content:"Sorry, an error occurred: "+(err.message||"Unknown error")
+});
+
+renderMessages();
+status.textContent="AI request failed. Check connection or Edge Function.";
+console.error("OMNIXA AI error:",err);
+
+await saveChat();
+
+}finally{
+sending=false;
+button.disabled=false;
+button.textContent="Send";
+input.disabled=false;
+input.focus();
+}
+}
+
+loadTheme();
+restoreSession();
+</script>
+</body>
+</html>
