@@ -419,32 +419,9 @@ chats=[];
 document.getElementById("app").style.display="none";
 document.getElementById("authPage").style.display="flex";
 }
-});
 
-async function logout(){
-const {error}=await db.auth.signOut();
-if(error)alert(error.message);
-}
-
-function showSection(id,button){
-document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
-document.getElementById(id).classList.add("active");
-document.querySelectorAll(".nav").forEach(n=>n.classList.remove("active"));
-if(button)button.classList.add("active");
-closeSidebar();
-}
-
-function openSidebar(){
-document.getElementById("sidebar").classList.add("open");
-document.getElementById("overlay").classList.add("show");
-}
-
-function closeSidebar(){
 document.getElementById("sidebar").classList.remove("open");
-document.getElementById("overlay").classList.remove("show");
-}
-
-function renderMessages(){
+document.getElementById("overlay").classList.remove("shfunction renderMessages(){
 const box=document.getElementById("messages");
 box.innerHTML="";
 
