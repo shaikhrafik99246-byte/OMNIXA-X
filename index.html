@@ -244,7 +244,7 @@ async function renameChat(id){
  let c=chats.find(x=>x.id===id); 
  if(!c)return;
 
- 
+ let name=window.prompt("Enter new chat name:",c.title); 
  if(name===null||!name.trim())return;
 
  const {error}=await db.from("omnixa_chats")
