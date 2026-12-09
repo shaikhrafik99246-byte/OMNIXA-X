@@ -281,11 +281,12 @@ async function clearChat(){
  if(!activeChat)return;
  activeChat.messages=[];
  renderMessages();
- await saveChat();
+ await saveChat(); 
 }
 
-async function sendChat(){
- let promptText=prompt.value.trim();
+async function sendChat(){ 
+ const promptBox=document.getElementById("prompt");
+let promptText=promptBox.value.trim();
  if(!promptText)return;
 
  if(!activeChat){
