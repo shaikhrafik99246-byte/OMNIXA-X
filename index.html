@@ -294,7 +294,7 @@ let promptText=promptBox.value.trim();
   if(!activeChat)return;
  }
 
- prompt.value="";
+promptBox.value="";
  activeChat.messages.push({role:"user",content:promptText});
  renderMessages();
  await saveChat();
