@@ -591,6 +591,53 @@ URL.revokeObjectURL(url);
 
 async function deleteFile(name){
 if(!confirm("Delete this file?"))return;
+
 const {error}=await db.storage.from(BUCKET)
 .remove([currentUser.id+"/"+name]);
-if(error){a
+
+if(error){
+alert(error.message);
+return;
+}
+
+await loadFiles();
+logActivity("File deleted: "+name);
+alert("File deleted successfully.");
+}
+
+function renderActivities(){
+el("activityList").innerHTML=activities.map(a=>`
+<div class="item">
+<b>${escapeHTML(a.message)}</b>
+<p class="muted">${escapeHTML(a.time)}</p>
+</div>
+`).join("")||"<p class='muted'>No activity yet in this session.</p>";
+}
+
+function renderStats(){
+el("requestCount").textContent=requestStats.total;
+el("usageTotal").textContent=requestStats.total;
+el("usageSuccess").textContent=requestStats.success;
+el("usageFailed").textContent=requestStats.failed;
+
+el("usageRate").textContent=requestStats.total
+?Math.round(requestStats.success/requestStats.total*100)+"%"
+:"0%";
+}
+
+function toggleTheme(){
+document.body.classList.toggle("light");
+
+localStorage.setItem(
+"omnixa_theme",
+document.body.classList.contains("light")?"light":"dark"
+);
+}
+
+if(localStorage.getItem("omnixa_theme")==="light"){
+document.body.classList.add("light");
+}
+
+</script>
+</body>
+</html>
