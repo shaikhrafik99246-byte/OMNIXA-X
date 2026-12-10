@@ -591,3 +591,167 @@ async function createProject(type){
 
  document.getElementById(type==="workspace"?"workspaceName":"projectName").value="";
  document.getElementById(type==="workspace"?"workspaceDesc":"projectDesc").value
+ await loadProjects();
+ alert("Project created.");
+}
+
+async function loadProjects(){
+ if(!currentUser)return;
+
+ const {data,error}=await db.from("omnixa_projects")
+ .select("*").eq("user_id",currentUser.id)
+ .order("created_at",{ascending:false});
+
+ if(error){console.error(error);return;}
+
+ projects=data||[];
+ msg("projectCount",projects.length);
+
+ const box=document.getElementById("projectList");
+ box.innerHTML="";
+
+ projects.forEach(p=>{
+  const div=document.createElement("div");
+  div.className="item";
+
+  const title=document.createElement("b");
+  title.textContent=p.name;
+
+  const desc=document.createElement("p");
+  desc.textContent=p.description||"";
+
+  const status=document.createElement("p");
+  status.className="muted";
+  status.textContent="Status: "+p.status;
+
+  const del=document.createElement("button");
+  del.textContent="Delete";
+  del.className="small";
+  del.style.background="#991b1b";
+  del.onclick=()=>deleteProject(p.id);
+
+  div.append(title,desc,status,del);
+  box.appendChild(div);
+ });
+}
+
+async function deleteProject(id){
+ if(!confirm("Delete this project?"))return;
+
+ const {error}=await db.from("omnixa_projects")
+ .delete().eq("id",id).eq("user_id",currentUser.id);
+
+ if(error){alert(error.message);return;}
+
+ await loadProjects();
+}
+
+async function uploadFile(){
+ const file=document.getElementById("fileInput").files[0];
+
+ if(!file){alert("Choose a file first.");return;}
+
+ const path=currentUser.id+"/"+Date.now()+"-"+file.name;
+
+ const {error}=await db.storage.from("omnixa-files").upload(path,file);
+
+ if(error){alert(error.message);return;}
+
+ alert("File uploaded.");
+ document.getElementById("fileInput").value="";
+ loadFiles();
+}
+
+async function loadFiles(){
+ const box=document.getElementById("fileList");
+ box.textContent="Loading...";
+
+ const {data,error}=await db.storage.from("omnixa-files").list(currentUser.id);
+
+ if(error){box.textContent=error.message;return;}
+
+ box.innerHTML="";
+
+ (data||[]).forEach(file=>{
+  const path=currentUser.id+"/"+file.name;
+
+  const div=document.createElement("div");
+  div.className="item";
+
+  const name=document.createElement("p");
+  name.textContent=file.name;
+
+  const download=document.createElement("button");
+  download.className="small";
+  download.textContent="Download";
+
+  download.onclick=async()=>{
+   const result=await db.storage.from("omnixa-files").download(path);
+
+   if(result.error){alert(result.error.message);return;}
+
+   const url=URL.createObjectURL(result.data);
+   const a=document.createElement("a");
+   a.href=url;
+   a.download=file.name;
+   a.click();
+
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+
+  const del=document.createElement("button");
+  del.className="small";
+  del.style.background="#991b1b";
+  del.textContent="Delete";
+
+  del.onclick=async()=>{
+   if(!confirm("Delete this file?"))return;
+
+   const result=await db.storage.from("omnixa-files").remove([path]);
+
+   if(result.error){alert(result.error.message);return;}
+
+   loadFiles();
+  };
+
+  div.append(name,download,del);
+  box.appendChild(div);
+ });
+
+ if(!data||data.length===0){
+  box.textContent="No files uploaded yet.";
+ }
+}
+
+async function copyEndpoint(){
+ try{
+  await navigator.clipboard.writeText(API_ENDPOINT);
+  msg("copyStatus","Endpoint copied.");
+ }catch(e){
+  msg("copyStatus","Copy not available. Select and copy manually.");
+ }
+}
+
+db.auth.onAuthStateChange((event,session)=>{
+ if(session?.user){
+  setTimeout(()=>startApp(session.user),0);
+ }else{
+  appStarted=false;
+  currentUser=null;
+  activeChat=null;
+
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("authScreen").classList.remove("hidden");
+ }
+});
+
+db.auth.getSession().then(({data,error})=>{
+ if(error){console.error(error);return;}
+
+ if(data.session?.user){
+  startApp(data.session.user);
+ }
+});
+</script>
+</body>
+</html>
