@@ -87,4 +87,283 @@ async function saveChat(){if(!currentUser)return;const title=currentMessages.fin
 async function renameChat(id){const c=chats.find(x=>x.id===id);if(!c)return;const title=prompt("Enter new chat name:",c.title||"New Chat");if(!title?.trim())return;const {error}=await db.from(CHAT_TABLE).update({title:title.trim(),updated_at:new Date().toISOString()}).eq("id",id).eq("user_id",currentUser.id);if(error){alert(error.message);return;}await loadChats();}
 async function deleteChat(id){if(!confirm("Delete this chat?"))return;const {error}=await db.from(CHAT_TABLE).delete().eq("id",id).eq("user_id",currentUser.id);if(error){alert(error.message);return;}if(activeChat===id){activeChat=null;currentMessages=[];}await loadChats();}
 function renderChat(){const box=$("chatBox");if(!box)return;if(!currentMessages.length){box.innerHTML='<div class="message ai">Hello! I am OMNIXA AI. How can I help you today?</div>';return;}box.innerHTML=currentMessages.map(m=>`<div class="message ${m.role==="user"?"user":"ai"}">${escapeHTML(m.text||"")}</div>`).join("");box.scrollTop=box.scrollHeight;}
-async function sendChat(){if(sending||!currentUser)return;const promptBox=$("prompt"),promptText=promptBox.value.trim();if(!promptText)return;sending=true;$("sendButton").disabled=true;$("sendButton").textContent="Thinking...";const history=currentMessages.map(m=>({role:m.role,text:m.text}));currentMessages.push({role:"user",text:promptText});renderChat();promptBox.value="";const loading=document.createElement("div");loading.className="message ai";loading.textContent="OMNIXA AI is thinking...";$("chatBox").appendChild(loading);try{const {data:s,error:se}=await db.auth.getSession();if(se)throw se;const token=s.session?.access_token;if(!token)throw new Error("Session expired. Please login again.");const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json","Authorization":`Bearer ${token}`,"apikey":SUPABASE_KEY},body:JSON.stringify({prompt:promptText,history})});const result=await response.json();loading.remove();if(!response.ok||!result.success)throw new Error(result.error||"AI request failed.");currentMessages.push({role:"assistant",text:result.answer||"No ans
+
+async function sendChat(){
+if(sending||!currentUser)return;
+const promptBox=$("prompt");
+const promptText=promptBox.value.trim();
+if(!promptText)return;
+
+sending=true;
+$("sendButton").disabled=true;
+$("sendButton").textContent="Thinking...";
+
+const history=currentMessages.map(m=>({role:m.role,text:m.text}));
+currentMessages.push({role:"user",text:promptText});
+renderChat();
+promptBox.value="";
+
+const loading=document.createElement("div");
+loading.className="message ai";
+loading.textContent="OMNIXA AI is thinking...";
+$("chatBox").appendChild(loading);
+
+try{
+const {data:s,error:se}=await db.auth.getSession();
+if(se)throw se;
+const token=s.session?.access_token;
+if(!token)throw new Error("Please login again.");
+
+const response=await fetch(endpoint,{
+method:"POST",
+headers:{
+"Content-Type":"application/json",
+"Authorization":`Bearer ${token}`,
+"apikey":SUPABASE_KEY
+},
+body:JSON.stringify({prompt:promptText,history})
+});
+
+const result=await response.json();
+loading.remove();
+
+if(!response.ok||!result.success){
+throw new Error(result.error||"AI request failed.");
+}
+
+currentMessages.push({
+role:"assistant",
+text:result.answer||"No answer received."
+});
+
+renderChat();
+await saveChat();
+await loadUsage();
+
+}catch(e){
+loading.remove();
+currentMessages.push({
+role:"assistant",
+text:"Connection error: "+e.message
+});
+renderChat();
+await saveChat();
+console.error(e);
+
+}finally{
+sending=false;
+$("sendButton").disabled=false;
+$("sendButton").textContent="Send";
+promptBox.focus();
+}
+}
+
+$("prompt").addEventListener("keydown",e=>{
+if(e.key==="Enter"&&!e.shiftKey){
+e.preventDefault();
+sendChat();
+}
+});
+
+async function loadProjects(){
+if(!currentUser)return;
+const {data,error}=await db.from(PROJECT_TABLE)
+.select("*")
+.eq("user_id",currentUser.id)
+.order("created_at",{ascending:false});
+
+if(error){console.error(error.message);return;}
+const list=data||[];
+
+$("projectList").innerHTML=list.map(p=>`
+<div class="list-item">
+<strong>${escapeHTML(p.name||"Untitled")}</strong>
+<span class="badge">${escapeHTML(p.status||"Active")}</span>
+<p class="small">${escapeHTML(p.description||"")}</p>
+<button class="secondary" onclick="deleteProject('${escapeHTML(p.id)}')">Delete</button>
+</div>`).join("")||'<p class="small">No projects yet.</p>';
+
+$("workspaceList").innerHTML=list.map(p=>`
+<div class="list-item">
+<strong>${escapeHTML(p.name||"Untitled")}</strong>
+<p class="small">${escapeHTML(p.description||"")}</p>
+</div>`).join("")||'<p class="small">No workspaces yet.</p>';
+
+$("statProjects").textContent=list.length;
+}
+
+async function createProject(nameId,descriptionId){
+const name=$(nameId).value.trim();
+const description=$(descriptionId).value.trim();
+if(!name){alert("Enter a name first.");return;}
+
+const status=$("projectStatus")?.value||"Active";
+const {error}=await db.from(PROJECT_TABLE).insert({
+user_id:currentUser.id,
+name,
+description,
+status
+});
+
+if(error){alert(error.message);return;}
+$(nameId).value="";
+$(descriptionId).value="";
+await loadProjects();
+}
+
+async function deleteProject(id){
+if(!confirm("Delete this project?"))return;
+const {error}=await db.from(PROJECT_TABLE)
+.delete().eq("id",id).eq("user_id",currentUser.id);
+if(error){alert(error.message);return;}
+await loadProjects();
+}
+
+async function uploadFile(){
+const file=$("fileInput").files[0];
+if(!file){alert("Choose a file first.");return;}
+if(file.size>25*1024*1024){alert("Maximum file size is 25 MB.");return;}
+
+const path=`${currentUser.id}/${Date.now()}-${file.name.replace(/[^\w.\-]/g,"_")}`;
+const {error}=await db.storage.from(BUCKET).upload(path,file);
+
+if(error){alert(error.message);return;}
+$("fileInput").value="";
+alert("File uploaded successfully.");
+await loadFiles();
+}
+
+async function loadFiles(){
+if(!currentUser)return;
+const {data,error}=await db.storage.from(BUCKET)
+.list(currentUser.id,{limit:100});
+
+if(error){$("fileList").textContent=error.message;return;}
+const files=data||[];
+
+$("fileList").innerHTML=files.filter(f=>f.name).map(f=>{
+const path=`${currentUser.id}/${f.name}`;
+return `<div class="file-row">
+<span>${escapeHTML(f.name)}</span>
+<div>
+<button class="secondary" onclick="downloadFile('${escapeHTML(path)}')">Download</button>
+<button class="secondary danger" onclick="deleteFile('${escapeHTML(path)}')">Delete</button>
+</div>
+</div>`;
+}).join("")||'<p class="small">No files uploaded.</p>';
+
+$("statFiles").textContent=files.length;
+}
+
+async function downloadFile(path){
+const {data,error}=await db.storage.from(BUCKET).createSignedUrl(path,60);
+if(error){alert(error.message);return;}
+window.open(data.signedUrl,"_blank","noopener");
+}
+
+async function deleteFile(path){
+if(!confirm("Delete this file?"))return;
+const {error}=await db.storage.from(BUCKET).remove([path]);
+if(error){alert(error.message);return;}
+await loadFiles();
+}
+
+/* USAGE MONITORING */
+async function loadUsage(){
+if(!currentUser)return;
+
+const {data,error}=await db.from(USAGE_TABLE)
+.select("*")
+.eq("user_id",currentUser.id)
+.order("created_at",{ascending:false})
+.limit(100);
+
+if(error){
+console.error("Usage:",error.message);
+$("usageList").textContent="Usage data unavailable: "+error.message;
+return;
+}
+
+const rows=data||[];
+const total=rows.length;
+const success=rows.filter(r=>r.success===true).length;
+const failed=total-success;
+const rate=total?Math.round(success/total*100):0;
+
+$("usageTotal").textContent=total;
+$("usageSuccess").textContent=success;
+$("usageFailed").textContent=failed;
+$("usageRate").textContent=rate+"%";
+$("statRequests").textContent=total;
+$("statSuccess").textContent=success;
+
+$("usageList").innerHTML=rows.slice(0,20).map(r=>`
+<div class="list-item">
+<strong>${r.success?"Successful request":"Failed request"}</strong>
+<span class="badge">${escapeHTML(r.model||"AI")}</span>
+<p class="small">${escapeHTML(r.error_message||"No error")}</p>
+<p class="small">${r.created_at?new Date(r.created_at).toLocaleString():""}</p>
+</div>`).join("")||'<p class="small">No requests recorded yet.</p>';
+}
+
+/* API CENTER */
+async function testAPI(){
+$("apiResult").textContent="Testing connection...";
+try{
+const {data,error}=await db.auth.getSession();
+if(error)throw error;
+const token=data.session?.access_token;
+if(!token)throw new Error("Please login first.");
+
+const response=await fetch(endpoint,{
+method:"POST",
+headers:{
+"Content-Type":"application/json",
+"Authorization":`Bearer ${token}`,
+"apikey":SUPABASE_KEY
+},
+body:JSON.stringify({
+prompt:"Reply: OMNIXA API connection successful.",
+history:[]
+})
+});
+
+const result=await response.json();
+if(!response.ok||!result.success){
+throw new Error(result.error||"API test failed.");
+}
+
+$("apiResult").textContent="Success: "+result.answer;
+await loadUsage();
+
+}catch(e){
+$("apiResult").textContent="Error: "+e.message;
+}
+}
+
+/* LOAD ALL PLATFORM DATA */
+async function loadAll(){
+if(!currentUser)return;
+await Promise.allSettled([
+loadChats(),
+loadProjects(),
+loadFiles(),
+loadUsage()
+]);
+}
+
+/* AUTH SESSION */
+db.auth.onAuthStateChange((event,session)=>{
+if(event==="SIGNED_OUT"){
+currentUser=null;
+$("authScreen").classList.remove("hidden");
+$("app").classList.add("hidden");
+}
+});
+
+checkSession();
+
+</script>
+</body>
+</html>
+
