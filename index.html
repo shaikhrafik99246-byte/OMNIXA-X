@@ -519,3 +519,283 @@ async function renameChat(id){
  const title = prompt("Enter new chat name:",chat.title||"New Chat");
  if(!title?.trim()) return;
  
+m(CHAT_TABLE).update({
+  title:title.trim().slice(0,80)
+ }).eq("id",id).eq("user_id",currentUser.id);
+
+ if(error) alert(error.message);
+ await loadChats();
+}
+
+async function deleteChat(id){
+ if(!confirm("Delete this chat?")) return;
+ const {error} = await db.from(CHAT_TABLE).delete()
+  .eq("id",id).eq("user_id",currentUser.id);
+ if(error){alert(error.message);return}
+ if(activeChat===id){activeChat=null;currentMessages=[]}
+ await loadChats();
+}
+
+function renderChat(){
+ const box = $("chatBox");
+ if(!box) return;
+ if(!currentMessages.length){
+  box.innerHTML = `<div class="card"><h2>Welcome to OMNIXA AI</h2>
+   <p class="muted">Ask a question to get started.</p></div>`;
+  return;
+ }
+ box.innerHTML = currentMessages.map(m=>{
+  const role = m.role==="user"?"user":"ai";
+  let sources = "";
+  if(Array.isArray(m.sources) && m.sources.length){
+   sources = `<div class="sources"><strong>Sources</strong>`+
+    m.sources.map(s=>{
+     const url = safeURL(s.url);
+     return url ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(s.title||"Source")}</a>` : "";
+    }).join("")+`</div>`;
+  }
+  return `<div class="message ${role}">${escapeHTML(m.text||"")}${sources}</div>`;
+ }).join("");
+ box.scrollTop = box.scrollHeight;
+}
+
+/* AI CHAT */
+async function sendChat(){
+ if(sending || !currentUser) return;
+ const promptText = $("prompt").value.trim();
+ if(!promptText) return;
+
+ sending = true;
+ $("sendButton").disabled = true;
+ $("sendButton").textContent = "Thinking...";
+ $("prompt").value = "";
+
+ currentMessages.push({role:"user",text:promptText});
+ renderChat();
+
+ try{
+  const {data:sessionData,error:sessionError} = await db.auth.getSession();
+  if(sessionError || !sessionData.session) throw new Error("Please login again.");
+
+  const history = currentMessages.slice(0,-1).slice(-20);
+  const response = await fetch(endpoint,{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "apikey":SUPABASE_KEY,
+    "Authorization":"Bearer "+sessionData.session.access_token
+   },
+   body:JSON.stringify({prompt:promptText,history})
+  });
+
+  const result = await response.json();
+  if(!response.ok || !result.success){
+   throw new Error(result.error || "AI request failed.");
+  }
+
+  currentMessages.push({
+   role:"assistant",
+   text:result.answer || "No answer received.",
+   sources:Array.isArray(result.sources)?result.sources:[],
+   model:result.model || "Gemini"
+  });
+
+ }catch(error){
+  currentMessages.push({
+   role:"assistant",
+   text:"Connection error: "+(error.message||"Please try again.")
+  });
+ }finally{
+  await saveChat();
+  renderChat();
+  sending = false;
+  $("sendButton").disabled = false;
+  $("sendButton").textContent = "Send";
+ }
+}
+
+$("prompt").addEventListener("keydown",e=>{
+ if(e.key==="Enter" && !e.shiftKey){
+  e.preventDefault();
+  sendChat();
+ }
+});
+
+/* PROJECTS AND WORKSPACES */
+async function loadProjects(){
+ if(!currentUser) return;
+ const {data,error} = await db.from(PROJECT_TABLE)
+  .select("*").eq("user_id",currentUser.id)
+  .order("created_at",{ascending:false});
+ if(error){console.error(error);return}
+ projects = data || [];
+ $("statProjects").textContent = projects.length;
+ renderProjects();
+}
+
+function renderProjects(){
+ const html = projects.map(p=>`
+  <div class="list-item">
+   <div class="row">
+    <strong>${escapeHTML(p.name)}</strong>
+    <span class="badge">${escapeHTML(p.status||"Active")}</span>
+   </div>
+   <p class="small">${escapeHTML(p.description||"")}</p>
+   <button class="secondary danger" onclick="deleteProject('${p.id}')">Delete</button>
+  </div>`).join("") || `<p class="muted">No projects yet.</p>`;
+ $("projectList").innerHTML = html;
+ $("workspaceList").innerHTML = html;
+}
+
+async function createProject(nameId,descriptionId){
+ const name = $(nameId).value.trim();
+ const description = $(descriptionId).value.trim();
+ if(!name){alert("Enter a name.");return}
+ const status = $("projectStatus")?.value || "Active";
+ const {error} = await db.from(PROJECT_TABLE).insert({
+  user_id:currentUser.id,name,description,status
+ });
+ if(error){alert(error.message);return}
+ $(nameId).value="";
+ $(descriptionId).value="";
+ await loadProjects();
+}
+
+async function deleteProject(id){
+ if(!confirm("Delete this project?")) return;
+ const {error} = await db.from(PROJECT_TABLE).delete()
+  .eq("id",id).eq("user_id",currentUser.id);
+ if(error){alert(error.message);return}
+ await loadProjects();
+}
+
+/* CLOUD STORAGE */
+async function loadFiles(){
+ if(!currentUser) return;
+ const {data,error} = await db.storage.from(BUCKET)
+  .list(currentUser.id,{limit:100,sortBy:{column:"created_at",order:"desc"}});
+ if(error){$("fileList").textContent=error.message;return}
+ const files = data || [];
+ $("statFiles").textContent = files.filter(f=>f.name).length;
+ $("fileList").innerHTML = files.filter(f=>f.name).map(f=>`
+  <div class="file-row">
+   <span>${escapeHTML(f.name)}</span>
+   <div>
+    <button class="secondary" onclick="downloadFile('${escapeHTML(f.name)}')">Open</button>
+    <button class="secondary danger" onclick="deleteFile('${escapeHTML(f.name)}')">Delete</button>
+   </div>
+  </div>`).join("") || `<p class="muted">No files uploaded.</p>`;
+}
+
+async function uploadFile(){
+ const file = $("fileInput").files[0];
+ if(!file){alert("Choose a file first.");return}
+ if(file.size>25*1024*1024){alert("Maximum file size is 25 MB.");return}
+ const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+ const path = `${currentUser.id}/${Date.now()}_${safeName}`;
+ const {error} = await db.storage.from(BUCKET).upload(path,file,{
+  upsert:false,contentType:file.type||"application/octet-stream"
+ });
+ if(error){alert(error.message);return}
+ $("fileInput").value="";
+ alert("File uploaded.");
+ await loadFiles();
+}
+
+async function downloadFile(name){
+ const path = `${currentUser.id}/${name}`;
+ const {data,error} = await db.storage.from(BUCKET).createSignedUrl(path,60);
+ if(error){alert(error.message);return}
+ window.open(data.signedUrl,"_blank","noopener");
+}
+
+async function deleteFile(name){
+ if(!confirm("Delete this file?")) return;
+ const {error} = await db.storage.from(BUCKET)
+  .remove([`${currentUser.id}/${name}`]);
+ if(error){alert(error.message);return}
+ await loadFiles();
+}
+
+/* USAGE MONITORING */
+async function loadUsage(){
+ if(!currentUser) return;
+ const {data,error} = await db.from(USAGE_TABLE)
+  .select("id,success,model,error_message,created_at")
+  .eq("user_id",currentUser.id)
+  .order("created_at",{ascending:false}).limit(100);
+ if(error){
+  $("usageList").textContent = "Usage data unavailable: "+error.message;
+  return;
+ }
+ const rows = data || [];
+ const success = rows.filter(r=>r.success).length;
+ const failed = rows.length-success;
+ const rate = rows.length ? Math.round(success/rows.length*100) : 0;
+
+ $("usageTotal").textContent=rows.length;
+ $("usageSuccess").textContent=success;
+ $("usageFailed").textContent=failed;
+ $("usageRate").textContent=rate+"%";
+ $("statRequests").textContent=rows.length;
+ $("statSuccess").textContent=success;
+
+ $("usageList").innerHTML = rows.slice(0,30).map(r=>`
+  <div class="list-item">
+   <div class="row">
+    <strong>${r.success?"Successful request":"Failed request"}</strong>
+    <span class="badge">${escapeHTML(r.model||"AI")}</span>
+   </div>
+   <p class="small">${new Date(r.created_at).toLocaleString()}</p>
+   ${r.error_message?`<p class="small danger">${escapeHTML(r.error_message)}</p>`:""}
+  </div>`).join("") || `<p class="muted">No usage records yet.</p>`;
+}
+
+/* API CENTER */
+async function testAPI(){
+ $("apiResult").textContent="Testing...";
+ try{
+  const {data,error} = await db.auth.getSession();
+  if(error || !data.session) throw new Error("Login required.");
+  const response = await fetch(endpoint,{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "apikey":SUPABASE_KEY,
+    "Authorization":"Bearer "+data.session.access_token
+   },
+   body:JSON.stringify({prompt:"Reply with: OMNIXA API connection successful.",history:[]})
+  });
+  const result = await response.json();
+  if(!response.ok || !result.success) throw new Error(result.error||"API test failed.");
+  $("apiResult").textContent="Connected successfully. Model: "+(result.model||"AI");
+  await loadUsage();
+ }catch(e){
+  $("apiResult").textContent="Connection failed: "+e.message;
+ }
+}
+
+/* LOAD ALL */
+async function loadAll(){
+ if(!currentUser) return;
+ await Promise.all([
+  loadChats(),
+  loadProjects(),
+  loadFiles(),
+  loadUsage()
+ ]);
+}
+
+db.auth.onAuthStateChange((event,session)=>{
+ if(event==="SIGNED_OUT"){
+  currentUser=null;
+  $("authScreen").classList.remove("hidden");
+  $("app").classList.add("hidden");
+ }
+});
+
+checkSession();
+</script>
+</body>
+</html>
+
