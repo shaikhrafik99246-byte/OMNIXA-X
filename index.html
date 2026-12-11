@@ -495,3 +495,159 @@ box.scrollTop=box.scrollHeight;
 
 async function sendChat(){
 if(sending||!currentUser)return;
+
+const promptBox=document.getElementById("prompt");
+const promptText=promptBox.value.trim();
+if(!promptText)return;
+
+sending=true;
+$("sendButton").disabled=true;
+$("sendButton").textContent="Thinking...";
+
+const history=currentMessages.map(m=>({
+  role:m.role,
+  text:m.text
+}));
+
+currentMessages.push({role:"user",text:promptText});
+renderChat();
+promptBox.value="";
+
+const loading=document.createElement("div");
+loading.className="message ai";
+loading.textContent="OMNIXA AI is thinking...";
+$("chatBox").appendChild(loading);
+
+try{
+  const {data:sessionData,error:sessionError}=await db.auth.getSession();
+  if(sessionError)throw sessionError;
+
+  const token=sessionData.session?.access_token;
+  if(!token)throw new Error("Please login again.");
+
+  const response=await fetch(
+    `${SUPABASE_URL}/functions/v1/${FUNCTION_NAME}`,
+    {
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "Authorization":`Bearer ${token}`,
+        "apikey":SUPABASE_KEY
+      },
+      body:JSON.stringify({
+        prompt:promptText,
+        history:history
+      })
+    }
+  );
+
+  const result=await response.json();
+  loading.remove();
+
+  if(!response.ok||!result.success){
+    throw new Error(result.error||"AI request failed.");
+  }
+
+  currentMessages.push({
+    role:"assistant",
+    text:result.answer||"No answer received."
+  });
+
+  renderChat();
+  await saveChat();
+  await loadUsage();
+
+}catch(error){
+  loading.remove();
+
+  currentMessages.push({
+    role:"assistant",
+    text:"Connection error: "+error.message
+  });
+
+  renderChat();
+  console.error(error);
+
+}finally{
+  sending=false;
+  $("sendButton").disabled=false;
+  $("sendButton").textContent="Send";
+  promptBox.focus();
+}
+}
+
+$("prompt").addEventListener("keydown",function(e){
+  if(e.key==="Enter"&&!e.shiftKey){
+    e.preventDefault();
+    sendChat();
+  }
+});
+
+/* API CENTER */
+
+async function testAPI(){
+  $("apiResult").textContent="Testing...";
+  try{
+    const {data,error}=await db.auth.getSession();
+    if(error)throw error;
+
+    const token=data.session?.access_token;
+    if(!token)throw new Error("Please login again.");
+
+    const response=await fetch(
+      `${SUPABASE_URL}/functions/v1/${FUNCTION_NAME}`,
+      {
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json",
+          "Authorization":`Bearer ${token}`,
+          "apikey":SUPABASE_KEY
+        },
+        body:JSON.stringify({
+          prompt:"Reply: OMNIXA API connection successful.",
+          history:[]
+        })
+      }
+    );
+
+    const result=await response.json();
+    if(!response.ok||!result.success){
+      throw new Error(result.error||"API test failed.");
+    }
+
+    $("apiResult").textContent="Connected successfully!";
+    await loadUsage();
+
+  }catch(error){
+    $("apiResult").textContent="Error: "+error.message;
+  }
+}
+
+/* PLATFORM LOADING */
+
+async function loadAll(){
+  if(!currentUser)return;
+
+  await Promise.allSettled([
+    loadChats(),
+    loadProjects(),
+    loadFiles(),
+    loadUsage()
+  ]);
+}
+
+/* AUTH SESSION */
+
+db.auth.onAuthStateChange((event,session)=>{
+  if(event==="SIGNED_OUT"){
+    currentUser=null;
+    $("authScreen").classList.remove("hidden");
+    $("app").classList.add("hidden");
+  }
+});
+
+checkSession();
+
+</script>
+</body>
+</html>
