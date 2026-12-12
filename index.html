@@ -285,6 +285,79 @@ function renderMessages(){
  box.scrollTop=box.scrollHeight;
 }
 
+async function sendChat(){
+ const input=document.getElementById("prompt");
+ const status=document.getElementById("chatStatus");
+ const sendButton=document.querySelector(".chat-input button");
+ const promptText=input.value.trim();
+
+ if(!promptText){
+  status.textContent="Please type a message first.";
+  return;
+ }
+
+ if(!currentUser){
+  status.textContent="Session expired. Please logout and login again.";
+  return;
+ }
+
+ sendButton.disabled=true;
+ status.textContent="OMNIXA AI is thinking...";
+
+ chatMessages.push({role:"user",content:promptText});
+ input.value="";
+ renderMessages();
+
+ try{
+  const {data,error}=await db.auth.getSession();
+  if(error) throw error;
+
+  const token=data.session?.access_token;
+  if(!token) throw new Error("Login session not found.");
+
+  const response=await fetch(FUNCTION_URL,{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "Authorization":"Bearer "+token,
+    "apikey":SUPABASE_KEY
+   },
+   body:JSON.stringify({
+    prompt:promptText,
+    history:chatMessages.slice(-12)
+   })
+  });
+
+  const raw=await response.text();
+  let result;
+
+  try{result=JSON.parse(raw)}
+  catch(e){throw new Error("Server response: "+raw.slice(0,180))}
+
+  if(!response.ok || result.success===false){
+   throw new Error(result.error||result.message||"AI request failed");
+  }
+
+  const answer=result.answer||result.response;
+  if(!answer) throw new Error("AI returned an empty response.");
+
+  chatMessages.push({role:"assistant",content:answer});
+  renderMessages();
+
+  await saveCurrentChat(promptText);
+  await logUsage(true,result.model||"gemini-3.5-flash-lite","");
+
+  status.textContent="Connected · "+(result.model||"Gemini");
+
+ }catch(error){
+  status.textContent="Error: "+error.message;
+  console.error("OMNIXA AI:",error);
+  await logUsage(false,"gemini-3.5-flash-lite",error.message);
+ }finally{
+  sendButton.disabled=false;
+ 
+}
+ 
 }
 async function saveCurrentChat(firstPrompt){
  const title=firstPrompt.slice(0,45);
