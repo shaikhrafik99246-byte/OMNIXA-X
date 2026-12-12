@@ -1,1 +1,209 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OMNIXA-X | The Infrastructure of Tomorrow</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#080e1b;--panel:#101a2b;--panel2:#16243a;--text:#edf3ff;--muted:#94a6c2;--accent:#6c8cff;--border:#263650}
+body.light{--bg:#f2f5fb;--panel:#fff;--panel2:#eaf0fa;--text:#17243a;--muted:#64748b;--accent:#4169e1;--border:#d8e0ed}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:9px;padding:10px 14px;background:var(--accent);color:white;font-weight:600}
+button.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--border)}
+button.danger{background:#a93245}
+input,textarea,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--border);background:var(--bg);color:var(--text);outline:none}
+textarea{resize:vertical}
+.hidden{display:none!important}
+#authScreen{min-height:100vh;display:grid;place-items:center;padding:20px}
+.auth-card{width:min(420px,100%);background:var(--panel);padding:28px;border:1px solid var(--border);border-radius:18px}
+.auth-card h1{margin-top:0}
+.auth-card input{margin:8px 0}
+#app{min-height:100vh;display:flex}
+.sidebar{width:255px;background:var(--panel);border-right:1px solid var(--border);padding:17px;display:flex;flex-direction:column;gap:10px;flex-shrink:0}
+.brand{font-size:21px;font-weight:800}
+.tagline{font-size:11px;color:var(--muted);margin-top:-6px;margin-bottom:15px}
+.nav-label{font-size:11px;color:var(--muted);font-weight:bold;margin:14px 0 4px}
+.nav button{display:block;width:100%;text-align:left;background:transparent;color:var(--muted);margin:3px 0}
+.nav button.active,.nav button:hover{background:var(--panel2);color:var(--text)}
+.history{overflow:auto;max-height:32vh}
+.history-item{display:flex;gap:4px;margin:4px 0}
+.history-item button:first-child{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.history-item button{padding:8px;background:var(--panel2);color:var(--text);font-size:12px}
+.user-area{margin-top:auto;border-top:1px solid var(--border);padding-top:14px}
+.main{flex:1;min-width:0;padding:22px;overflow:auto}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:22px}
+.top-actions{display:flex;gap:8px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:13px}
+.stat{font-size:26px;font-weight:bold;margin-top:8px}
+.muted{color:var(--muted);font-size:13px}
+.chat-layout{max-width:950px;margin:auto}
+#chatBox{min-height:300px;max-height:55vh;overflow:auto;padding:8px}
+.message{padding:13px 15px;border-radius:12px;margin:10px 0;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.message.user{background:#244c91;margin-left:auto}
+.message.ai{background:var(--panel2)}
+.chat-input{display:flex;gap:8px;align-items:flex-end}
+.chat-input textarea{min-height:48px;max-height:140px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.item{padding:12px;border:1px solid var(--border);border-radius:10px;margin:8px 0;overflow-wrap:anywhere}
+.item-actions{display:flex;gap:6px;margin-top:8px}
+.item-actions button{padding:7px 10px;font-size:12px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--border);padding:12px 18px;border-radius:10px;display:none;z-index:20}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
+@media(max-width:760px){
+#app{display:block}
+.sidebar{width:100%;border-right:0;border-bottom:1px solid var(--border)}
+.nav{display:grid;grid-template-columns:repeat(2,1fr);gap:3px}
+.history{max-height:120px}
+.user-area{margin-top:0}
+.main{padding:14px}
+.topbar{align-items:flex-start}
+.chat-input{flex-direction:column}
+.chat-input button{width:100%}
+}
+</style>
+</head>
+<body>
+<section id="authScreen">
+<div class="auth-card">
+<h1>OMNIXA-X</h1>
+<p class="muted">The Infrastructure of Tomorrow</p>
+<h2 id="authTitle">Welcome back</h2>
+<input id="email" type="email" placeholder="Email address">
+<input id="password" type="password" placeholder="Password">
+<button id="authButton" style="width:100%" onclick="authenticate()">Login</button>
+<p class="muted" id="authMessage">New user? <a href="#" onclick="toggleAuth();return false">Create account</a></p>
+<p class="muted" id="authError"></p>
+</div>
+</section>
+
+<div id="app" class="hidden">
+<aside class="sidebar">
+<div class="brand">OMNIXA-X</div>
+<div class="tagline">The Infrastructure of Tomorrow</div>
+<button onclick="newChat()">＋ New Chat</button>
+<div class="nav-label">CHAT HISTORY</div>
+<div id="chatHistory" class="history"></div>
+<div class="nav-label">PLATFORM</div>
+<div class="nav">
+<button data-page="overview" onclick="showPage('overview')">▦ Overview</button>
+<button data-page="workspace" onclick="showPage('workspace')">▤ Workspace</button>
+<button data-page="ai" onclick="showPage('ai')">✧ AI Studio</button>
+<button data-page="storage" onclick="showPage('storage')">▣ Cloud Storage</button>
+<button data-page="projects" onclick="showPage('projects')">▧ My Projects</button>
+<button data-page="activity" onclick="showPage('activity')">◷ Activity Center</button>
+<button data-page="api" onclick="showPage('api')">⌘ API Center</button>
+<button data-page="models" onclick="showPage('models')">◈ Model Explorer</button>
+<button data-page="memory" onclick="showPage('memory')">✧ Smart Memory</button>
+<button data-page="settings" onclick="showPage('settings')">⚙ Settings</button>
+</div>
+<div class="user-area">
+<div class="muted" id="userEmail"></div>
+<button class="secondary" style="width:100%;margin-top:10px" onclick="logout()">Logout</button>
+</div>
+</aside>
+
+<main class="main">
+<div class="topbar">
+<div><div class="muted">OMNIXA-X PLATFORM</div><h2 id="pageTitle">Overview</h2></div>
+<div class="top-actions">
+<button class="secondary" onclick="toggleTheme()">◐ Theme</button>
+<button class="secondary" onclick="loadAll()">↻ Refresh</button>
+</div>
+</div>
+
+<section id="page-overview" class="page">
+<div class="panel">
+<h2>Welcome to OMNIXA-X</h2>
+<p class="muted">Powerful Technology. One Platform.</p>
+<button onclick="showPage('ai')">Open AI Playground</button>
+</div>
+<div class="grid">
+<div class="panel">Saved Chats<div class="stat" id="statChats">0</div></div>
+<div class="panel">My Projects<div class="stat" id="statProjects">0</div></div>
+<div class="panel">Stored Files<div class="stat" id="statFiles">0</div></div>
+<div class="panel">Saved Memories<div class="stat" id="statMemories">0</div></div>
+</div>
+</section>
+
+<section id="page-ai" class="page hidden">
+<div class="chat-layout">
+<div class="panel">
+<h2>OMNIXA Intelligence</h2>
+<p class="muted">AI Playground · Intelligent Assistant</p>
+<div id="chatBox"></div>
+<div class="chat-input">
+<textarea id="prompt" placeholder="Ask OMNIXA AI anything..." onkeydown="handleEnter(event)"></textarea>
+<button id="sendButton" onclick="sendChat()">Send</button>
+</div>
+<p class="muted">AI responses can contain mistakes. Verify important information.</p>
+</div>
+</div>
+</section>
+
+<section id="page-workspace" class="page hidden">
+<div class="panel"><h2>Workspace</h2><p class="muted">Your personal work area.</p>
+<button onclick="showPage('projects')">My Projects</button>
+<button class="secondary" onclick="showPage('storage')">Cloud Storage</button></div>
+</section>
+
+<section id="page-projects" class="page hidden">
+<div class="panel">
+<h2>My Projects</h2>
+<input id="projectName" placeholder="Project name">
+<textarea id="projectDescription" placeholder="Project description" style="margin:8px 0"></textarea>
+<select id="projectStatus"><option>Active</option><option>Paused</option><option>Completed</option></select>
+<button onclick="createProject()" style="margin-top:8px">＋ Create Project</button>
+</div>
+<div class="panel"><h3>Your Projects</h3><div id="projectList"></div></div>
+</section>
+
+<section id="page-storage" class="page hidden">
+<div class="panel"><h2>Cloud Storage</h2>
+<input id="fileInput" type="file">
+<button onclick="uploadFile()" style="margin-top:10px">Upload File</button></div>
+<div class="panel"><h3>Your Files</h3><div id="fileList"></div></div>
+</section>
+
+<section id="page-memory" class="page hidden">
+<div class="panel"><h2>Smart Memory</h2>
+<p class="muted">Save useful details for future conversations.</p>
+<textarea id="memoryInput" placeholder="Write a memory..."></textarea>
+<button onclick="saveMemory()" style="margin-top:8px">Save Memory</button></div>
+<div class="panel"><h3>Saved Memories</h3><div id="memoryList"></div></div>
+</section>
+
+<section id="page-activity" class="page hidden">
+<div class="panel"><h2>Usage & Monitoring</h2><div id="usageList"></div></div>
+</section>
+
+<section id="page-api" class="page hidden">
+<div class="panel"><h2>API Center</h2>
+<div class="item">POST /functions/v1/bright-action</div>
+<p class="muted">Authentication required.</p>
+<button onclick="testAPI()">Test API Connection</button>
+<div id="apiResult" class="item">Not tested yet.</div></div>
+</section>
+
+<section id="page-models" class="page hidden">
+<div class="panel"><h2>Model Explorer</h2>
+<div class="item"><b>Gemini 2.5 Flash</b><p class="muted">Configured AI model.</p></div>
+<div class="item"><b>Other models</b><p class="muted">Not configured yet.</p></div></div>
+</section>
+
+<section id="page-settings" class="page hidden">
+<div class="panel"><h2>Settings</h2><p id="settingsEmail"></p>
+<button class="secondary" onclick="toggleTheme()">Toggle Theme</button>
+<button class="danger" onclick="logout()">Logout</button></div>
+<div class="panel"><p class="muted">OMNIXA-X · A Rockstar Technologies Project</p></div>
+</section>
+
+<footer>OMNIXA-X · Powerful Technology. One Platform.</footer>
+</main>
+</div>
+<div id="toast"></div>
+  
