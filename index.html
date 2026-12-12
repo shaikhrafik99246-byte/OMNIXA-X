@@ -284,34 +284,7 @@ function renderMessages(){
  });
  box.scrollTop=box.scrollHeight;
 }
-async function sendChat(){
- const input=document.getElementById("prompt");
- const promptText=input.value.trim();
- const status=document.getElementById("chatStatus");
- if(!promptText||!currentUser)return;
- input.value="";
- chatMessages.push({role:"user",content:promptText});renderMessages();
- status.textContent="OMNIXA AI is thinking...";
- const {data}=await db.auth.getSession();
- const token=data.session?.access_token;
- if(!token){status.textContent="Please login again.";return}
- try{
-  const response=await fetch(FUNCTION_URL,{
-   method:"POST",
-   headers:{"Content-Type":"application/json","Authorization":"Bearer "+token,"apikey":SUPABASE_KEY},
-   body:JSON.stringify({prompt:promptText,history:chatMessages.slice(-12)})
-  });
-  const result=await response.json();
-  if(!response.ok||result.success===false)throw new Error(result.error||result.message||"AI request failed");
-  const answer=result.answer||result.response||"No answer received.";
-  chatMessages.push({role:"assistant",content:answer});renderMessages();
-  status.textContent="Connected · "+(result.model||"Gemini");
-  await saveCurrentChat(promptText);
-  await logUsage(true,result.model||"gemini-3.5-flash-lite","");
- }catch(error){
-  status.textContent="Connection error: "+error.message;
-  await logUsage(false,"gemini-3.5-flash-lite",error.message);
- }
+
 }
 async function saveCurrentChat(firstPrompt){
  const title=firstPrompt.slice(0,45);
