@@ -1,1 +1,592 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OMNIXA-X</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+ --bg:#080e1b;--panel:#101a2b;--card:#142238;
+ --text:#f5f7fb;--muted:#9aa9bd;--line:#26364d;--accent:#718cff
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:11px 14px;background:var(--accent);color:white;font-weight:600}
+.secondary{background:#26364d}
+.danger{background:#8c3545}
+.hidden{display:none!important}
+input,textarea,select{width:100%;padding:12px;margin:7px 0;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px}
+#authScreen{max-width:420px;margin:12vh auto;padding:20px}
+.logo{font-size:25px;font-weight:bold;letter-spacing:2px}
+.muted,.sub{color:var(--muted)}
+.panel,.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px;margin:12px 0}
+#layout{display:flex;min-height:100vh}
+aside{width:250px;background:var(--panel);padding:17px;border-right:1px solid var(--line);overflow:auto}
+aside button{display:block;width:100%;text-align:left;margin:4px 0;background:transparent;color:var(--text)}
+aside button:hover{background:#26364d}
+main{flex:1;min-width:0;padding:20px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.page{max-width:1000px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.chat-area{height:55vh;overflow:auto;padding:10px}
+.msg{padding:13px;margin:10px 0;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{background:#263b60;margin-left:12%}
+.assistant{background:var(--panel);margin-right:12%}
+.msg img{display:block;max-width:100%;max-height:450px;border-radius:12px;margin-top:10px}
+.chat-tools{position:relative}
+.inputrow{display:flex;gap:7px;align-items:center}
+.inputrow input{flex:1;min-width:0}
+.plus{width:48px;height:48px;padding:0;font-size:24px}
+.plus-menu{display:none;position:absolute;bottom:65px;left:0;width:210px;background:#17263d;border:1px solid var(--line);padding:10px;border-radius:14px;z-index:10}
+.plus-menu.show{display:grid;gap:7px}
+.plus-menu button{text-align:left;background:#263b58}
+.item{padding:12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.item button{margin:5px}
+.preview img{max-width:180px;max-height:180px;border-radius:12px}
+@media(max-width:700px){
+ #layout{display:block}
+ aside{width:100%;border-right:0;border-bottom:1px solid var(--line)}
+ aside nav{display:grid;grid-template-columns:repeat(2,1fr)}
+ main{padding:12px}
+ .chat-area{height:48vh}
+}
+</style>
+</head>
+<body>
+
+<section id="authScreen">
+ <div class="logo">OMNIXA-X</div>
+ <p class="sub">The Infrastructure of Tomorrow</p>
+ <div class="panel">
+  <h2>Login</h2>
+  <input id="email" type="email" placeholder="Email address">
+  <input id="password" type="password" placeholder="Password">
+  <button style="width:100%" onclick="login()">Login</button>
+  <button class="secondary" style="width:100%;margin-top:8px" onclick="signup()">Create account</button>
+  <p id="authStatus" class="muted"></p>
+ </div>
+</section>
+
+<div id="layout" class="hidden">
+<aside>
+ <div class="logo">OMNIXA-X</div>
+ <p class="sub">The Infrastructure of Tomorrow</p>
+ <button onclick="newChat()">＋ New Chat</button>
+ <h4>CHAT HISTORY</h4>
+ <div id="chatHistory"></div>
+ <hr>
+ <nav>
+  <button onclick="showPage('overview')">▦ Overview</button>
+  <button onclick="showPage('workspace')">▤ Workspace</button>
+  <button onclick="showPage('chat')">✧ AI Studio</button>
+  <button onclick="showPage('image')">🎨 Image Studio</button>
+  <button onclick="showPage('storage')">▣ Cloud Storage</button>
+  <button onclick="showPage('projects')">▧ My Projects</button>
+  <button onclick="showPage('activity')">◷ Activity Center</button>
+  <button onclick="showPage('api')">⌘ API Center</button>
+  <button onclick="showPage('models')">◈ Model Explorer</button>
+  <button onclick="showPage('memory')">✦ Smart Memory</button>
+  <button onclick="showPage('settings')">⚙ Settings</button>
+ </nav>
+ <hr>
+ <p id="userEmail" class="muted"></p>
+ <button class="secondary" onclick="logout()">Logout</button>
+</aside>
+
+<main>
+ <div class="top">
+  <h2 id="pageTitle">Overview</h2>
+  <button class="secondary" onclick="toggleTheme()">◐ Theme</button>
+ </div>
+
+ <section id="page-overview" class="page">
+  <div class="grid">
+   <div class="card"><h3>AI Studio</h3><p>Chat and image tools</p></div>
+   <div class="card"><h3>Projects</h3><p id="projectCount">0</p></div>
+   <div class="card"><h3>Files</h3><p id="fileCount">0</p></div>
+   <div class="card"><h3>Smart Memory</h3><p>Your saved notes</p></div>
+  </div>
+ </section>
+
+ <section id="page-workspace" class="page hidden">
+  <h3>Workspace</h3>
+  <p>Your OMNIXA-X workspace.</p>
+  <button onclick="showPage('projects')">Open Projects</button>
+ </section>
+
+ <section id="page-chat" class="page hidden">
+  <div id="chatMessages" class="chat-area"></div>
+  <div class="chat-tools">
+   <div id="plusMenu" class="plus-menu">
+    <button onclick="$('photoInput').click()">🖼️ Gallery</button>
+    <button onclick="$('cameraInput').click()">📷 Camera</button>
+    <button onclick="startVoiceInput()">🎤 Voice</button>
+    <button onclick="showPage('image')">🎨 Create Image</button>
+   </div>
+   <div class="inputrow">
+    <button class="plus secondary" onclick="togglePlusMenu()">＋</button>
+    <input id="prompt" placeholder="Message OMNIXA AI..." onkeydown="if(event.key==='Enter')sendChat()">
+    <button onclick="sendChat()">➤</button>
+   </div>
+   <input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="handlePhoto(this)">
+   <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden onchange="handlePhoto(this)">
+   <div id="photoPreview" class="preview"></div>
+   <p id="chatStatus" class="muted"></p>
+  </div>
+ </section>
+
+ <section id="page-image" class="page hidden">
+  <h3>AI Image Studio</h3>
+  <textarea id="imagePrompt" rows="4" placeholder="Describe the image you want..."></textarea>
+  <button onclick="generateImage()">Create Image</button>
+  <p id="imageStatus" class="muted"></p>
+  <div id="generatedImage" class="panel"></div>
+ </section>
+
+ <section id="page-projects" class="page hidden">
+  <h3>My Projects</h3>
+  <input id="projectName" placeholder="Project name">
+  <textarea id="projectDescription" placeholder="Description"></textarea>
+  <select id="projectStatus">
+   <option>Active</option><option>Paused</option><option>Completed</option>
+  </select>
+  <button onclick="createProject()">Create Project</button>
+  <div id="projectsList"></div>
+ </section>
+
+ <section id="page-storage" class="page hidden">
+  <h3>Cloud Storage</h3>
+  <input id="fileInput" type="file">
+  <button onclick="uploadFile()">Upload File</button>
+  <p id="storageStatus" class="muted"></p>
+  <div id="filesList"></div>
+ </section>
+
+ <section id="page-memory" class="page hidden">
+  <h3>Smart Memory</h3>
+  <textarea id="memoryText" placeholder="Write a memory to save..."></textarea>
+  <button onclick="saveMemory()">Save Memory</button>
+  <div id="memoriesList"></div>
+ </section>
+
+ <section id="page-activity" class="page hidden">
+  <h3>Activity Center</h3>
+  <div id="activityList"></div>
+ </section>
+
+ <section id="page-api" class="page hidden">
+  <h3>API Center</h3>
+  <p>Backend: bright-endpoint</p>
+  <button onclick="testAPI()">Test Connection</button>
+  <p id="apiStatus"></p>
+ </section>
+
+ <section id="page-models" class="page hidden">
+  <h3>Model Explorer</h3>
+  <div class="card">Gemini 3.5 Flash Lite — Chat and image understanding</div>
+  <div class="card">Gemini 2.5 Flash Image — Image generation and editing</div>
+ </section>
+
+ <section id="page-settings" class="page hidden">
+  <h3>Settings</h3>
+  <p id="settingsEmail"></p>
+  <button onclick="toggleTheme()">Change Theme</button>
+  <button class="danger" onclick="logout()">Logout</button>
+ </section>
+</main>
+</div>
+
+<script>
+const SUPABASE_URL="https://jfzncidfatliflsehdfa.supabase.co";
+const SUPABASE_KEY="sb_publishable_84vjZ1zwPm-YYwcE-3lczw_Hgz8vsit";
+const FUNCTION_NAME="bright-endpoint";
+const BUCKET="omnixa-files";
+
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let currentUser=null;
+let chats=[];
+let currentChatId=null;
+let chatMessages=[];
+let selectedImage=null;
+
+const $=id=>document.getElementById(id);
+
+async function login(){
+ $("authStatus").textContent="Logging in...";
+ const {data,error}=await db.auth.signInWithPassword({
+  email:$("email").value.trim(),
+  password:$("password").value
+ });
+ if(error){$("authStatus").textContent=error.message;return;}
+ await startApp(data.user);
+}
+
+async function signup(){
+ $("authStatus").textContent="Creating account...";
+ const {data,error}=await db.auth.signUp({
+  email:$("email").value.trim(),
+  password:$("password").value
+ });
+ if(error){$("authStatus").textContent=error.message;return;}
+ if(data.session)await startApp(data.user);
+ else $("authStatus").textContent="Check your email to confirm your account.";
+}
+
+async function logout(){
+ await db.auth.signOut();
+ location.reload();
+}
+
+async function startApp(user){
+ if(currentUser?.id===user.id)return;
+ currentUser=user;
+ $("authScreen").classList.add("hidden");
+ $("layout").classList.remove("hidden");
+ $("userEmail").textContent=user.email;
+ $("settingsEmail").textContent=user.email;
+ await loadChats();
+ await loadProjects();
+ showPage("overview");
+}
+
+db.auth.getSession().then(({data})=>{
+ if(data.session)startApp(data.session.user);
+});
+
+db.auth.onAuthStateChange((_event,session)=>{
+ if(session&&!currentUser)startApp(session.user);
+});
+
+function showPage(page){
+ document.querySelectorAll(".page").forEach(p=>p.classList.add("hidden"));
+ $("page-"+page)?.classList.remove("hidden");
+ $("pageTitle").textContent=page==="chat"?"AI Studio":
+ page==="image"?"Image Studio":
+ page.charAt(0).toUpperCase()+page.slice(1);
+ if(page==="projects")loadProjects();
+ if(page==="storage")loadFiles();
+ if(page==="memory")loadMemories();
+ if(page==="activity")loadActivity();
+ if(page==="chat")renderMessages();
+}
+
+function toggleTheme(){
+ const light=document.body.dataset.theme!=="light";
+ document.body.dataset.theme=light?"light":"dark";
+ const vars=light?
+ ["#f2f5fa","#fff","#e8edf5","#172033","#59677b","#d2dbe8"]:
+ ["#080e1b","#101a2b","#142238","#f5f7fb","#9aa9bd","#26364d"];
+ ["--bg","--panel","--card","--text","--muted","--line"].forEach((v,i)=>{
+  document.documentElement.style.setProperty(v,vars[i]);
+ });
+}
+
+function togglePlusMenu(){
+ $("plusMenu").classList.toggle("show");
+}
+
+function newChat(){
+ currentChatId=null;
+ chatMessages=[];
+ selectedImage=null;
+ $("photoPreview").innerHTML="";
+ $("prompt").value="";
+ renderMessages();
+ showPage("chat");
+}
+
+async function loadChats(){
+ const {data,error}=await db.from("omnixa_chats").select("*")
+ .eq("user_id",currentUser.id).order("updated_at",{ascending:false});
+ if(error){console.error(error);return;}
+ chats=data||[];
+ renderChatHistory();
+}
+
+function renderChatHistory(){
+ $("chatHistory").innerHTML="";
+ chats.forEach(chat=>{
+  const div=document.createElement("div");
+  div.className="item";
+  const title=document.createElement("span");
+  title.textContent=chat.title||"New Chat";
+  title.onclick=()=>openChat(chat.id);
+  const rename=document.createElement("button");
+  rename.textContent="✎";rename.className="secondary";
+  rename.onclick=()=>renameChat(chat.id);
+  const del=document.createElement("button");
+  del.textContent="×";del.className="danger";
+  del.onclick=()=>deleteChat(chat.id);
+  div.append(title,rename,del);
+  $("chatHistory").appendChild(div);
+ });
+}
+
+async function openChat(id){
+ const chat=chats.find(c=>c.id===id);
+ if(!chat)return;
+ currentChatId=id;
+ chatMessages=Array.isArray(chat.messages)?chat.messages:[];
+ showPage("chat");
+ renderMessages();
+}
+
+async function renameChat(id){
+ const chat=chats.find(c=>c.id===id);
+ const title=window.prompt("New chat title",chat?.title||"");
+ if(!title?.trim())return;
+ const {error}=await db.from("omnixa_chats").update({
+  title:title.trim(),updated_at:new Date().toISOString()
+ }).eq("id",id).eq("user_id",currentUser.id);
+ if(error)alert(error.message);
+ await loadChats();
+}
+
+async function deleteChat(id){
+ if(!confirm("Delete this chat?"))return;
+ const {error}=await db.from("omnixa_chats").delete()
+ .eq("id",id).eq("user_id",currentUser.id);
+ if(error){alert(error.message);return;}
+ if(currentChatId===id)newChat();
+ await loadChats();
+}
+
+function renderMessages(){
+ $("chatMessages").innerHTML="";
+ chatMessages.forEach(m=>{
+  const div=document.createElement("div");
+  div.className="msg "+(m.role==="user"?"user":"assistant");
+  const text=document.createElement("div");
+  text.textContent=m.content||"";
+  div.appendChild(text);
+  if(m.imageUrl){
+   const img=document.createElement("img");
+   img.src=m.imageUrl;
+   img.alt="OMNIXA image";
+   div.appendChild(img);
+   const a=document.createElement("a");
+   a.href=m.imageUrl;
+   a.download="omnixa-image.png";
+   a.textContent="Download image";
+   a.style.display="block";
+   div.appendChild(a);
+  }
+  $("chatMessages").appendChild(div);
+ });
+ $("chatMessages").scrollTop=$("chatMessages").scrollHeight;
+}
+
+async function saveCurrentChat(){
+ const title=(chatMessages.find(m=>m.role==="user")?.content||"New Chat").slice(0,55);
+ const safeMessages=chatMessages.map(({imageUrl,...m})=>m);
+ const record={
+  user_id:currentUser.id,
+  title,
+  messages:safeMessages,
+  updated_at:new Date().toISOString()
+ };
+ if(currentChatId){
+  const {error}=await db.from("omnixa_chats").update(record)
+  .eq("id",currentChatId).eq("user_id",currentUser.id);
+  if(error)console.error(error);
+ }else{
+  const {data,error}=await db.from("omnixa_chats")
+  .insert(record).select().single();
+  if(error){console.error(error);return;}
+  currentChatId=data.id;
+ }
+ await loadChats();
+}
+
+async function callBackend(payload){
+ const {data:{session}}=await db.auth.getSession();
+ if(!session)throw new Error("Please login again.");
+ const response=await fetch(
+  `${SUPABASE_URL}/functions/v1/${FUNCTION_NAME}`,
+  {
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "apikey":SUPABASE_KEY,
+    "Authorization":"Bearer "+session.access_token
+   },
+   body:JSON.stringify(payload)
+  }
+ );
+ const result=await response.json();
+ if(!response.ok||!result.success)
+  throw new Error(result.error||"Backend request failed");
+ return result;
+}
+
+async function sendChat(){
+ const promptText=$("prompt").value.trim();
+ if(!promptText&&!selectedImage)return;
+ $("prompt").value="";
+ $("chatStatus").textContent="OMNIXA AI is working...";
+
+ try{
+  let result;
+  if(selectedImage){
+   const editIntent=/(background|back ground|edit|change|badal|badlo|hatao|remove|replace|blur|colour|color)/i.test(promptText);
+   result=await callBackend({
+    action:editIntent?"edit_image":"analyze_image",
+    imageBase64:selectedImage.data,
+    mimeType:selectedImage.mimeType,
+    prompt:promptText||"Describe this image."
+   });
+   chatMessages.push({
+    role:"user",
+    content:(promptText||"Describe this image.")+" [Photo attached]"
+   });
+   chatMessages.push({
+    role:"assistant",
+    content:result.answer||"Your result is ready.",
+    imageUrl:result.imageBase64?
+     "data:"+(result.mimeType||"image/png")+";base64,"+result.imageBase64:null
+   });
+   selectedImage=null;
+   $("photoPreview").innerHTML="";
+  }else{
+   chatMessages.push({role:"user",content:promptText});
+   renderMessages();
+   result=await callBackend({action:"chat",messages:chatMessages});
+   chatMessages.push({role:"assistant",content:result.answer});
+  }
+  renderMessages();
+  await saveCurrentChat();
+  $("chatStatus").textContent="";
+ }catch(error){
+  $("chatStatus").textContent="Error: "+error.message;
+ }
+}
+
+function handlePhoto(input){
+ const file=input.files?.[0];
+ if(!file)return;
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
+  alert("Choose JPG, PNG or WEBP.");
+  input.value="";
+  return;
+ }
+ if(file.size>5*1024*1024){
+  alert("Choose a photo smaller than 5 MB.");
+  input.value="";
+  return;
+ }
+ const reader=new FileReader();
+ reader.onload=()=>{
+  selectedImage={data:reader.result,mimeType:file.type};
+  $("photoPreview").innerHTML="";
+  const img=document.createElement("img");
+  img.src=reader.result;
+  $("photoPreview").appendChild(img);
+  $("plusMenu").classList.remove("show");
+ };
+ reader.readAsDataURL(file);
+ input.value="";
+}
+
+function startVoiceInput(){
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SpeechRecognition){
+  alert("Voice input is not supported in this browser.");
+  return;
+ }
+ const recognition=new SpeechRecognition();
+ recognition.lang="hi-IN";
+ recognition.onresult=e=>{
+  $("prompt").value+=" "+e.results[0][0].transcript;
+ };
+ recognition.onerror=()=>alert("Voice input could not start.");
+ recognition.start();
+ $("plusMenu").classList.remove("show");
+}
+
+async function generateImage(){
+ const promptText=$("imagePrompt").value.trim();
+ if(!promptText)return alert("Describe your image first.");
+ $("imageStatus").textContent="Creating image...";
+ $("generatedImage").innerHTML="";
+ try{
+  const result=await callBackend({
+   action:"generate_image",
+   prompt:promptText
+  });
+  const img=document.createElement("img");
+  img.src="data:"+(result.mimeType||"image/png")+";base64,"+result.imageBase64;
+  img.style.maxWidth="100%";
+  $("generatedImage").appendChild(img);
+  const a=document.createElement("a");
+  a.href=img.src;
+  a.download="omnixa-generated-image.png";
+  a.textContent="Download Image";
+  a.style.display="block";
+  $("generatedImage").appendChild(a);
+  $("imageStatus").textContent=result.answer||"Image ready.";
+ }catch(error){
+  $("imageStatus").textContent="Error: "+error.message;
+ }
+}
+
+async function createProject(){
+ const name=$("projectName").value.trim();
+ if(!name)return alert("Enter project name.");
+ const {error}=await db.from("omnixa_projects").insert({
+  user_id:currentUser.id,
+  name,
+  description:$("projectDescription").value.trim(),
+  status:$("projectStatus").value
+ });
+ if(error){alert(error.message);return;}
+ $("projectName").value="";
+ $("projectDescription").value="";
+ await loadProjects();
+}
+
+async function loadProjects(){
+ if(!currentUser)return;
+ const {data,error}=await db.from("omnixa_projects").select("*")
+ .eq("user_id",currentUser.id).order("created_at",{ascending:false});
+ if(error){console.error(error);return;}
+ $("projectCount").textContent=(data||[]).length+" projects";
+ $("projectsList").innerHTML="";
+ (data||[]).forEach(p=>{
+  const div=document.createElement("div");div.className="item";
+  const title=document.createElement("b");
+  title.textContent=p.name+" — "+p.status;
+  const desc=document.createElement("p");
+  desc.textContent=p.description||"";
+  const del=document.createElement("button");
+  del.textContent="Delete";del.className="danger";
+  del.onclick=async()=>{
+   if(!confirm("Delete project?"))return;
+   const {error}=await db.from("omnixa_projects").delete()
+   .eq("id",p.id).eq("user_id",currentUser.id);
+   if(error)alert(error.message);
+   await loadProjects();
+  };
+  div.append(title,desc,del);
+  $("projectsList").appendChild(div);
+ });
+}
+
+async function uploadFile(){
+ const file=$("fileInput").files[0];
+ if(!file)return alert("Choose a file first.");
+ $("storageStatus").textContent="Uploading...";
+ const path=currentUser.id+"/"+Date.now()+"_"+file.name.replace(/[^\w.-]/g,"_");
+ const {error}=await db.storage.from(BUCKET).upload(path,file);
+ if(error){$("storageStatus").textContent=error.message;return;}
+ $("storageStatus").textContent="Upload complete.";
+ $("fileInput").value="";
+ await loadFiles();
+}
+
+async function loadFiles(){
+ if(!currentUser)return;
+ const {data,error}=await db.storage.from(B
