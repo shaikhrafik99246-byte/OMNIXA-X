@@ -1,1 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OMNIXA-X | The Infrastructure of Tomorrow</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+ --bg:#080d1b;--panel:#111a2e;--panel2:#17233b;
+ --text:#edf3ff;--muted:#94a6c5;--line:#263653;
+ --blue:#3984ff;--purple:#855bff;--green:#26d7a0;
+}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top right,#17244a 0%,var(--bg) 55%);color:var(--text);font-family:Inter,Arial,sans-serif;min-height:100vh}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:11px 15px;color:white;background:linear-gradient(110deg,var(--blue),var(--purple));font-weight:600}
+button:hover{filter:brightness(1.13)}
+input,textarea,select{width:100%;padding:13px;background:#0b1426;border:1px solid var(--line);border-radius:10px;color:white;margin:7px 0;outline:none}
+input:focus,textarea:focus{border-color:var(--blue)}
+.card{background:linear-gradient(145deg,rgba(25,39,66,.95),rgba(15,25,44,.95));border:1px solid var(--line);border-radius:17px;padding:19px;margin:13px 0;box-shadow:0 10px 30px #0002}
+.muted{color:var(--muted);font-size:13px}
+.hidden{display:none!important}
+#authScreen{width:min(420px,92%);margin:9vh auto;padding:30px;text-align:center}
+.logo{font-size:27px;font-weight:900;letter-spacing:2px;background:linear-gradient(90deg,#55a6ff,#a68aff);background-clip:text;color:transparent}
+#app{display:none}
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:255px;padding:22px 16px;background:#0b1324;border-right:1px solid var(--line);overflow-y:auto;z-index:5}
+.sidebar .brand{font-size:23px;font-weight:900;letter-spacing:1px}
+.sidebar nav{margin-top:18px}
+.sidebar nav button,.newchat{display:block;width:100%;text-align:left;margin:5px 0;background:transparent;color:#b8c7e1;border:1px solid transparent}
+.sidebar nav button:hover,.sidebar nav button.active{background:#1b2b49;border-color:#344b73;color:white}
+.newchat{background:linear-gradient(110deg,#286ee8,#7954e9);color:white}
+.main{margin-left:255px;padding:26px;max-width:1500px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+.topbar h2{margin:0;font-size:25px}
+.page{display:none;animation:fade .2s ease}
+.page.active{display:block}
+@keyframes fade{from{opacity:.4;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.stat{min-height:125px}
+.stat h2{font-size:29px;margin:10px 0}
+.tag{display:inline-block;padding:5px 10px;border-radius:30px;background:#1b3155;color:#8dbaff;font-size:12px}
+.chatbox{height:48vh;overflow-y:auto;padding:13px;background:#091222;border:1px solid var(--line);border-radius:14px}
+.message{padding:13px 15px;margin:10px 0;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.user{background:#193b70;margin-left:10%}
+.ai{background:#18263e;margin-right:10%}
+.chat-input{display:flex;gap:9px;margin-top:12px;align-items:stretch}
+.chat-input textarea{height:55px;resize:vertical}
+.chat-input button{min-width:78px}
+.history-item{display:flex;gap:4px;margin:4px 0}
+.history-item button{padding:8px;background:#17243b}
+.history-item button:first-child{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.history-item button:not(:first-child){min-width:34px}
+.item{padding:13px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.smallbtn{padding:8px 11px;font-size:12px}
+hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+a{color:#8bbaff}
+#chatStatus,#apiStatus{min-height:18px}
+@media(max-width:760px){
+ .sidebar{position:relative;width:100%;height:auto;padding:14px}
+ .sidebar nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+ .main{margin:0;padding:15px}
+ .chatbox{height:42vh}
+ .topbar h2{font-size:21px}
+}
+</style>
+</head>
+<body>
 
+<section id="authScreen" class="card">
+ <div class="logo">OMNIXA-X</div>
+ <p class="muted">THE INFRASTRUCTURE OF TOMORROW</p>
+ <h2 id="authTitle">Welcome Back</h2>
+ <p class="muted">Sign in to your workspace</p>
+ <input id="email" type="email" placeholder="Email address">
+ <input id="password" type="password" placeholder="Password">
+ <button id="authButton" onclick="authenticate()" style="width:100%">Login</button>
+ <p id="authMessage" class="muted"></p>
+ <a href="#" onclick="toggleAuth()">Create account / Login</a>
+</section>
+
+<div id="app">
+<aside class="sidebar">
+ <div class="brand">OMNIXA-X</div>
+ <p class="muted">The Infrastructure of Tomorrow</p>
+ <button class="newchat" onclick="newChat()">＋ New Chat</button>
+ <p class="muted">CHAT HISTORY</p>
+ <div id="chatHistory"></div>
+ <hr>
+ <nav>
+  <button class="active" onclick="showPage('overview',this)">▦ Overview</button>
+  <button onclick="showPage('workspace',this)">▤ Workspace</button>
+  <button onclick="showPage('ai',this)">✧ AI Studio</button>
+  <button onclick="showPage('storage',this)">▣ Cloud Storage</button>
+  <button onclick="showPage('projects',this)">▧ My Projects</button>
+  <button onclick="showPage('activity',this)">◷ Activity Center</button>
+  <button onclick="showPage('api',this)">⌘ API Center</button>
+  <button onclick="showPage('models',this)">◈ Model Explorer</button>
+  <button onclick="showPage('memory',this)">✦ Smart Memory</button>
+  <button onclick="showPage('settings',this)">⚙ Settings</button>
+ </nav>
+ <hr>
+ <p id="accountEmail" class="muted"></p>
+ <button onclick="logout()" style="width:100%">Logout</button>
+</aside>
+
+<main class="main">
+ <div class="topbar">
+  <h2 id="pageTitle">Overview</h2>
+  <button onclick="toggleTheme()">◐ Theme</button>
+ </div>
+
+ <section id="overview" class="page active">
+  <div class="card">
+   <span class="tag">ROCKSTAR TECHNOLOGIES PROJECT</span>
+   <h1>Welcome to OMNIXA-X</h1>
+   <p class="muted">Powerful Technology. One Platform.</p>
+  </div>
+  <div class="grid">
+   <div class="card stat"><p class="muted">AI Assistant</p><h2>✧</h2><span class="tag">Available</span></div>
+   <div class="card stat"><p class="muted">My Projects</p><h2 id="projectCount">0</h2><span class="tag">Workspace</span></div>
+   <div class="card stat"><p class="muted">AI Model</p><h2 style="font-size:19px">Gemini 3.5</h2><span class="tag">Configured</span></div>
+   <div class="card stat"><p class="muted">Cloud Storage</p><h2>▣</h2><span class="tag">Available</span></div>
+  </div>
+ </section>
+
+ <section id="workspace" class="page">
+  <div class="card"><h2>Your Workspace</h2><p class="muted">Your tools and projects in one place.</p><button onclick="showPage('projects')">Open Projects</button></div>
+ </section>
+
+ <section id="ai" class="page">
+  <div class="card">
+   <span class="tag">AI PLAYGROUND · GEMINI 3.5 FLASH LITE</span>
+   <h2>OMNIXA AI</h2>
+   <div id="chatBox" class="chatbox"></div>
+   <div class="chat-input">
+    <textarea id="prompt" placeholder="Ask OMNIXA AI anything..."></textarea>
+    <button onclick="sendChat()">Send</button>
+   </div>
+   <p id="chatStatus" class="muted"></p>
+  </div>
+ </section>
+
+ <section id="storage" class="page">
+  <h2>Cloud Storage</h2>
+  <div class="card"><input id="fileInput" type="file"><button onclick="uploadFile()">Upload File</button><p id="storageStatus" class="muted"></p></div>
+  <div class="card"><h3>Your Files</h3><div id="fileList"></div></div>
+ </section>
+
+ <section id="projects" class="page">
+  <h2>My Projects</h2>
+  <div class="card">
+   <input id="projectName" placeholder="Project name">
+   <textarea id="projectDescription" placeholder="Project description"></textarea>
+   <select id="projectStatus"><option>Active</option><option>Paused</option><option>Completed</option></select>
+   <button onclick="addProject()">＋ Create Project</button>
+  </div>
+  <div id="projectList"></div>
+ </section>
+
+ <section id="activity" class="page"><h2>Activity Center</h2><div id="activityList"></div></section>
+
+ <section id="api" class="page">
+  <div class="card"><h2>API Center</h2><p>POST /functions/v1/bright-action</p><p class="muted">Authentication required</p><button onclick="testConnection()">Test Connection</button><p id="apiStatus"></p></div>
+ </section>
+
+ <section id="models" class="page">
+  <div class="card"><span class="tag">ACTIVE MODEL</span><h2>Gemini 3.5 Flash Lite</h2><p class="muted">Configured AI model · Google Gemini</p></div>
+  <div class="card"><h3>Other Models</h3><p class="muted">Not configured yet.</p></div>
+ </section>
+
+ <section id="memory" class="page">
+  <h2>Smart Memory</h2>
+  <div class="card"><textarea id="memoryInput" placeholder="Write a memory..."></textarea><button onclick="saveMemory()">Save Memory</button><p id="memoryStatus" class="muted"></p></div>
+  <div class="card"><h3>Saved Memories</h3><div id="memoryList"></div></div>
+ </section>
+
+ <section id="settings" class="page">
+  <div class="card"><h2>Settings</h2><p id="settingsEmail"></p><button onclick="toggleTheme()">Toggle Theme</button><button onclick="logout()">Logout</button></div>
+ </section>
+</main>
+</div>
+
+<script>
+const SUPABASE_URL="https://jfzncidfatliflsehdfa.supabase.co";
+const SUPABASE_KEY="sb_publishable_84vjZ1zwPm-YYwcE-3lczw_Hgz8vsit";
+const FUNCTION_URL=SUPABASE_URL+"/functions/v1/bright-action";
+const BUCKET="omnixa-files";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let currentUser=null,currentChatId=null,chats=[],chatMessages=[],isSignup=false;
+
+function toggleAuth(){
+ isSignup=!isSignup;
+ document.getElementById("authTitle").textContent=isSignup?"Create Account":"Welcome Back";
+ document.getElementById("authButton").textContent=isSignup?"Sign Up":"Login";
+}
+async function authenticate(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ const msg=document.getElementById("authMessage");
+ if(!email||!password){msg.textContent="Enter email and password.";return}
+ msg.textContent="Please wait...";
+ const result=isSignup?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});
+ if(result.error){msg.textContent=result.error.message;return}
+ if(isSignup&&!result.data.session){msg.textContent="Check your email to confirm your account.";return}
+ await startApp();
+}
+async function startApp(){
+ const {data}=await db.auth.getSession();
+ if(!data.session)return;
+ currentUser=data.session.user;
+ document.getElementById("authScreen").style.display="none";
+ document.getElementById("app").style.display="block";
+ document.getElementById("accountEmail").textContent=currentUser.email;
+ document.getElementById("settingsEmail").textContent=currentUser.email;
+ await loadChats();await loadProjects();await loadFiles();await loadMemories();await loadActivity();
+}
+async function logout(){await db.auth.signOut();location.reload()}
+function showPage(id,button){
+ document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+ document.getElementById("pageTitle").textContent=id.charAt(0).toUpperCase()+id.slice(1);
+ if(button){document.querySelectorAll(".sidebar nav button").forEach(b=>b.classList.remove("active"));button.classList.add("active")}
+ if(id==="activity")loadActivity();
+ if(id==="storage")loadFiles();
+ if(id==="memory")loadMemories();
+}
+function toggleTheme(){
+ const light=document.body.dataset.theme!=="light";
+ document.body.dataset.theme=light?"light":"dark";
+ document.body.style.background=light?"#edf2fa":"#080d1b";
+ document.body.style.color=light?"#142039":"#edf3ff";
+ document.querySelectorAll(".card,.sidebar").forEach(el=>{
+  el.style.background=light?"#fff":"";
+  el.style.color=light?"#142039":"";
+ });
+}
