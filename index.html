@@ -590,3 +590,148 @@ async function uploadFile(){
 async function loadFiles(){
  if(!currentUser)return;
  const {data,error}=await db.storage.from(B
+
+if(error){
+  $("storageStatus").textContent=error.message;
+  return;
+}
+
+$("filesList").innerHTML="";
+$("fileCount").textContent=(data||[]).length+" files";
+
+(data||[]).forEach(file=>{
+  const path=currentUser.id+"/"+file.name;
+  const div=document.createElement("div");
+  div.className="item";
+
+  const name=document.createElement("span");
+  name.textContent=file.name;
+
+  const download=document.createElement("button");
+  download.textContent="Download";
+
+  download.onclick=async()=>{
+    const {data,error}=await db.storage.from(BUCKET).download(path);
+    if(error){alert(error.message);return;}
+
+    const url=URL.createObjectURL(data);
+    const a=document.createElement("a");
+    a.href=url;
+    a.download=file.name;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const del=document.createElement("button");
+  del.textContent="Delete";
+  del.className="danger";
+
+  del.onclick=async()=>{
+    if(!confirm("Delete file?"))return;
+    const {error}=await db.storage.from(BUCKET).remove([path]);
+    if(error)alert(error.message);
+    await loadFiles();
+  };
+
+  div.append(name,download,del);
+  $("filesList").appendChild(div);
+});
+}
+
+async function saveMemory(){
+  const memory=$("memoryText").value.trim();
+  if(!memory)return;
+
+  const {error}=await db.from("omnixa_memories").insert({
+    user_id:currentUser.id,
+    memory
+  });
+
+  if(error){alert(error.message);return;}
+
+  $("memoryText").value="";
+  await loadMemories();
+}
+
+async function loadMemories(){
+  if(!currentUser)return;
+
+  const {data,error}=await db.from("omnixa_memories")
+    .select("*")
+    .eq("user_id",currentUser.id)
+    .order("created_at",{ascending:false});
+
+  if(error){console.error(error);return;}
+
+  $("memoriesList").innerHTML="";
+
+  (data||[]).forEach(m=>{
+    const div=document.createElement("div");
+    div.className="item";
+
+    const text=document.createElement("p");
+    text.textContent=m.memory;
+
+    const del=document.createElement("button");
+    del.textContent="Delete";
+    del.className="danger";
+
+    del.onclick=async()=>{
+      if(!confirm("Delete memory?"))return;
+
+      const {error}=await db.from("omnixa_memories")
+        .delete()
+        .eq("id",m.id)
+        .eq("user_id",currentUser.id);
+
+      if(error)alert(error.message);
+      await loadMemories();
+    };
+
+    div.append(text,del);
+    $("memoriesList").appendChild(div);
+  });
+}
+
+async function loadActivity(){
+  const {data,error}=await db.from("omnixa_usage")
+    .select("*")
+    .eq("user_id",currentUser.id)
+    .order("created_at",{ascending:false})
+    .limit(50);
+
+  if(error){
+    $("activityList").textContent=error.message;
+    return;
+  }
+
+  $("activityList").innerHTML="";
+
+  (data||[]).forEach(item=>{
+    const div=document.createElement("div");
+    div.className="item";
+    div.textContent=item.model+" — "+
+      (item.success?"Success":"Failed")+" — "+
+      new Date(item.created_at).toLocaleString();
+
+    $("activityList").appendChild(div);
+  });
+}
+
+async function testAPI(){
+  $("apiStatus").textContent="Testing...";
+
+  try{
+    const result=await callBackend({
+      action:"chat",
+      prompt:"Reply with only: OMNIXA connection successful."
+    });
+
+    $("apiStatus").textContent=result.answer;
+  }catch(error){
+    $("apiStatus").textContent="Error: "+error.message;
+  }
+}
+</script>
+</body>
+</html>
