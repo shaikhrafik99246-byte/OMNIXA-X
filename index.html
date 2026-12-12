@@ -235,3 +235,224 @@ function toggleTheme(){
   el.style.color=light?"#142039":"";
  });
 }
+async function loadChats(){
+ const {data,error}=await db.from("omnixa_chats").select("*").eq("user_id",currentUser.id).order("updated_at",{ascending:false});
+ if(error){console.error(error);return}
+ chats=data||[];renderChatHistory();
+}
+function renderChatHistory(){
+ const box=document.getElementById("chatHistory");box.innerHTML="";
+ chats.forEach(chat=>{
+  const row=document.createElement("div");row.className="history-item";
+  const open=document.createElement("button");open.textContent=chat.title||"New Chat";open.onclick=()=>openChat(chat.id);
+  const rename=document.createElement("button");rename.textContent="✎";rename.onclick=()=>renameChat(chat.id);
+  const del=document.createElement("button");del.textContent="×";del.onclick=()=>deleteChat(chat.id);
+  row.append(open,rename,del);box.appendChild(row);
+ });
+}
+function newChat(){
+ currentChatId=null;chatMessages=[];
+ document.getElementById("chatBox").innerHTML="";
+ document.getElementById("prompt").value="";
+ showPage("ai");
+}
+function openChat(id){
+ const chat=chats.find(c=>c.id===id);if(!chat)return;
+ currentChatId=id;chatMessages=Array.isArray(chat.messages)?chat.messages:[];
+ renderMessages();showPage("ai");
+}
+async function renameChat(id){
+ const chat=chats.find(c=>c.id===id);if(!chat)return;
+ const title=prompt("Enter new chat title:",chat.title);
+ if(!title||!title.trim())return;
+ const {error}=await db.from("omnixa_chats").update({title:title.trim()}).eq("id",id).eq("user_id",currentUser.id);
+ if(error){alert(error.message);return}await loadChats();
+}
+async function deleteChat(id){
+ if(!confirm("Delete this chat?"))return;
+ const {error}=await db.from("omnixa_chats").delete().eq("id",id).eq("user_id",currentUser.id);
+ if(error){alert(error.message);return}
+ if(currentChatId===id)newChat();await loadChats();
+}
+function renderMessages(){
+ const box=document.getElementById("chatBox");box.innerHTML="";
+ chatMessages.forEach(m=>{
+  const div=document.createElement("div");
+  div.className="message "+(m.role==="user"?"user":"ai");
+  div.textContent=(m.role==="user"?"You: ":"OMNIXA AI: ")+m.content;
+  box.appendChild(div);
+ });
+ box.scrollTop=box.scrollHeight;
+}
+async function sendChat(){
+ const input=document.getElementById("prompt");
+ const promptText=input.value.trim();
+ const status=document.getElementById("chatStatus");
+ if(!promptText||!currentUser)return;
+ input.value="";
+ chatMessages.push({role:"user",content:promptText});renderMessages();
+ status.textContent="OMNIXA AI is thinking...";
+ const {data}=await db.auth.getSession();
+ const token=data.session?.access_token;
+ if(!token){status.textContent="Please login again.";return}
+ try{
+  const response=await fetch(FUNCTION_URL,{
+   method:"POST",
+   headers:{"Content-Type":"application/json","Authorization":"Bearer "+token,"apikey":SUPABASE_KEY},
+   body:JSON.stringify({prompt:promptText,history:chatMessages.slice(-12)})
+  });
+  const result=await response.json();
+  if(!response.ok||result.success===false)throw new Error(result.error||result.message||"AI request failed");
+  const answer=result.answer||result.response||"No answer received.";
+  chatMessages.push({role:"assistant",content:answer});renderMessages();
+  status.textContent="Connected · "+(result.model||"Gemini");
+  await saveCurrentChat(promptText);
+  await logUsage(true,result.model||"gemini-3.5-flash-lite","");
+ }catch(error){
+  status.textContent="Connection error: "+error.message;
+  await logUsage(false,"gemini-3.5-flash-lite",error.message);
+ }
+}
+async function saveCurrentChat(firstPrompt){
+ const title=firstPrompt.slice(0,45);
+ if(currentChatId){
+  const {error}=await db.from("omnixa_chats").update({messages:chatMessages,updated_at:new Date().toISOString()}).eq("id",currentChatId).eq("user_id",currentUser.id);
+  if(error)console.error(error);
+ }else{
+  const {data,error}=await db.from("omnixa_chats").insert({user_id:currentUser.id,title,messages:chatMessages}).select().single();
+  if(error){console.error(error);return}currentChatId=data.id;
+ }
+ await loadChats();
+}
+async function logUsage(success,model,errorMessage){
+ const {error}=await db.from("omnixa_usage").insert({user_id:currentUser.id,success,model,error_message:errorMessage||null});
+ if(error)console.error(error.message);
+}
+async function loadActivity(){
+ const box=document.getElementById("activityList");box.textContent="Loading...";
+ const {data,error}=await db.from("omnixa_usage").select("*").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(30);
+ if(error){box.textContent=error.message;return}
+ box.innerHTML="";
+ if(!data?.length){box.textContent="No activity yet.";return}
+ data.forEach(item=>{
+  const card=document.createElement("div");card.className="card";
+  card.textContent=(item.success?"Successful request":"Failed request")+" · "+(item.model||"AI model")+" · "+new Date(item.created_at).toLocaleString();
+  box.appendChild(card);
+ });
+}
+async function addProject(){
+ const name=document.getElementById("projectName").value.trim();
+ const description=document.getElementById("projectDescription").value.trim();
+ const status=document.getElementById("projectStatus").value;
+ if(!name){alert("Enter project name.");return}
+ const {error}=await db.from("omnixa_projects").insert({user_id:currentUser.id,name,description,status});
+ if(error){alert(error.message);return}
+ document.getElementById("projectName").value="";
+ document.getElementById("projectDescription").value="";
+ await loadProjects();
+}
+async function loadProjects(){
+ const box=document.getElementById("projectList");
+ const {data,error}=await db.from("omnixa_projects").select("*").eq("user_id",currentUser.id).order("created_at",{ascending:false});
+ if(error){box.textContent=error.message;return}
+ box.innerHTML="";document.getElementById("projectCount").textContent=data?.length||0;
+ (data||[]).forEach(project=>{
+  const card=document.createElement("div");card.className="card";
+  const h=document.createElement("h3");h.textContent=project.name;
+  const p=document.createElement("p");p.textContent=project.description||"No description";
+  const s=document.createElement("p");s.textContent="Status: "+project.status;
+  const del=document.createElement("button");del.textContent="Delete Project";del.onclick=()=>deleteProject(project.id);
+  card.append(h,p,s,del);box.appendChild(card);
+ });
+}
+async function deleteProject(id){
+ if(!confirm("Delete this project?"))return;
+ const {error}=await db.from("omnixa_projects").delete().eq("id",id).eq("user_id",currentUser.id);
+ if(error){alert(error.message);return}await loadProjects();
+}
+async function uploadFile(){
+ const file=document.getElementById("fileInput").files[0];
+ const status=document.getElementById("storageStatus");
+ if(!file){status.textContent="Choose a file first.";return}
+ const path=currentUser.id+"/"+Date.now()+"_"+file.name;
+ status.textContent="Uploading...";
+ const {error}=await db.storage.from(BUCKET).upload(path,file);
+ if(error){status.textContent=error.message;return}
+ status.textContent="Upload successful.";
+ document.getElementById("fileInput").value="";await loadFiles();
+}
+async function loadFiles(){
+ const box=document.getElementById("fileList");if(!currentUser)return;
+ const {data,error}=await db.storage.from(BUCKET).list(currentUser.id,{limit:100});
+ if(error){box.textContent=error.message;return}
+ box.innerHTML="";
+ if(!data?.length){box.textContent="No files uploaded.";return}
+ data.forEach(file=>{
+  const path=currentUser.id+"/"+file.name;
+  const row=document.createElement("div");row.className="item";
+  const name=document.createElement("span");name.textContent=file.name;
+  const download=document.createElement("button");download.className="smallbtn";download.textContent="Download";download.onclick=()=>downloadFile(path);
+  const del=document.createElement("button");del.className="smallbtn";del.textContent="Delete";del.onclick=()=>deleteFile(path);
+  row.append(name,download,del);box.appendChild(row);
+ });
+}
+async function downloadFile(path){
+ const {data,error}=await db.storage.from(BUCKET).download(path);
+ if(error){alert(error.message);return}
+ const url=URL.createObjectURL(data);const a=document.createElement("a");
+ a.href=url;a.download=path.split("/").pop();a.click();URL.revokeObjectURL(url);
+}
+async function deleteFile(path){
+ if(!confirm("Delete this file?"))return;
+ const {error}=await db.storage.from(BUCKET).remove([path]);
+ if(error){alert(error.message);return}await loadFiles();
+}
+async function saveMemory(){
+ const input=document.getElementById("memoryInput");
+ const memory=input.value.trim();
+ const status=document.getElementById("memoryStatus");
+ if(!memory)return;
+ const {error}=await db.from("omnixa_memories").insert({user_id:currentUser.id,memory});
+ if(error){status.textContent=error.message;return}
+ input.value="";status.textContent="Memory saved successfully.";await loadMemories();
+}
+async function loadMemories(){
+ const box=document.getElementById("memoryList");
+ const {data,error}=await db.from("omnixa_memories").select("*").eq("user_id",currentUser.id).order("created_at",{ascending:false});
+ if(error){box.textContent=error.message;return}
+ box.innerHTML="";
+ if(!data?.length){box.textContent="No saved memories.";return}
+ data.forEach(item=>{
+  const card=document.createElement("div");card.className="card";
+  const p=document.createElement("p");p.textContent=item.memory;
+  const del=document.createElement("button");del.textContent="Delete";del.onclick=()=>deleteMemory(item.id);
+  card.append(p,del);box.appendChild(card);
+ });
+}
+async function deleteMemory(id){
+ if(!confirm("Delete this memory?"))return;
+ const {error}=await db.from("omnixa_memories").delete().eq("id",id).eq("user_id",currentUser.id);
+ if(error){alert(error.message);return}await loadMemories();
+}
+async function testConnection(){
+ const status=document.getElementById("apiStatus");status.textContent="Testing...";
+ try{
+  const {data}=await db.auth.getSession();const token=data.session?.access_token;
+  if(!token)throw new Error("Please login again.");
+  const response=await fetch(FUNCTION_URL,{
+   method:"POST",
+   headers:{"Content-Type":"application/json","Authorization":"Bearer "+token,"apikey":SUPABASE_KEY},
+   body:JSON.stringify({prompt:"Reply with: OMNIXA-X connection successful."})
+  });
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||"Connection failed");
+  status.textContent=result.answer||"Connection successful.";
+ }catch(error){status.textContent="Connection error: "+error.message}
+}
+db.auth.onAuthStateChange((event,session)=>{
+ if(session&&!currentUser)setTimeout(()=>startApp(),0);
+});
+startApp();
+</script>
+</body>
+</html>
