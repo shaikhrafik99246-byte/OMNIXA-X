@@ -1,0 +1,592 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OMNIXA-X Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080d18;color:#edf2ff;font-family:Arial}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer}
+.app{display:flex;min-height:100vh}
+.sidebar{width:235px;background:#101827;padding:18px;border-right:1px solid #26344c;flex-shrink:0}
+.logo{font-size:22px;font-weight:bold;margin:8px 0 4px}
+.sub{font-size:11px;color:#93a3bd;margin-bottom:25px}
+.nav button{display:block;width:100%;text-align:left;padding:12px;margin:4px 0;background:transparent;color:#b8c5dc;border:0;border-radius:8px}
+.nav button:hover,.nav button.active{background:#243657;color:white}
+.main{flex:1;min-width:0;padding:22px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+.panel{background:#111a2b;border:1px solid #273650;border-radius:13px;padding:18px;margin-bottom:16px}
+h2{margin-top:0}
+h3{margin-top:0}
+input,textarea,select{width:100%;padding:12px;background:#080f1d;color:white;border:1px solid #34445f;border-radius:8px;margin:7px 0}
+textarea{min-height:85px;resize:vertical}
+.btn{padding:11px 15px;background:#5278ff;color:white;border:0;border-radius:8px;margin:5px 4px 5px 0}
+.btn.secondary{background:#263650}
+.btn.danger{background:#9b3545}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.stat{font-size:26px;font-weight:bold;margin-top:8px}
+.section{display:none}
+.section.active{display:block}
+#chatMessages{height:48vh;overflow:auto;background:#080f1d;border-radius:10px;padding:12px;margin-bottom:12px}
+.message{padding:12px;margin:8px 0;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{background:#243b68;margin-left:12%}
+.ai{background:#17283c;margin-right:12%}
+.chatrow{display:flex;gap:7px}
+.chatrow textarea{flex:1;min-height:50px}
+.small{font-size:12px;color:#9eacc3}
+.item{padding:12px;border-bottom:1px solid #293750;overflow-wrap:anywhere}
+.item button{margin-top:8px}
+#status{color:#9fb6ff;font-size:13px;margin:8px 0}
+img.generated{max-width:100%;border-radius:10px;margin-top:10px}
+.light{background:#eef2f8;color:#172033}
+.light .sidebar,.light .panel{background:#fff;color:#172033;border-color:#d5dce8}
+.light input,.light textarea,.light select,.light #chatMessages{background:#f3f6fb;color:#172033;border-color:#ccd5e3}
+.light .nav button{color:#34445e}
+.light .nav button.active{background:#dce6ff}
+@media(max-width:700px){
+ .app{display:block}
+ .sidebar{width:100%;padding:12px}
+ .nav{display:flex;overflow-x:auto;gap:5px}
+ .nav button{white-space:nowrap;width:auto}
+ .main{padding:13px}
+ #chatMessages{height:45vh}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+ <div class="logo">OMNIXA-X</div>
+ <div class="sub">The Infrastructure of Tomorrow</div>
+ <div class="nav">
+  <button class="active" onclick="showSection('overview',this)">▦ Overview</button>
+  <button onclick="showSection('workspace',this)">▤ Workspace</button>
+  <button onclick="showSection('ai',this)">✧ AI Studio</button>
+  <button onclick="showSection('cloud',this)">▣ Cloud Storage</button>
+  <button onclick="showSection('projects',this)">▧ My Projects</button>
+  <button onclick="showSection('memory',this)">◈ Smart Memory</button>
+  <button onclick="showSection('activity',this)">◷ Activity Center</button>
+  <button onclick="showSection('settings',this)">⚙ Settings</button>
+ </div>
+</aside>
+
+<main class="main">
+<div class="top">
+ <div>
+  <h2 id="pageTitle">Overview</h2>
+  <div class="small" id="welcome">Welcome to OMNIXA-X</div>
+ </div>
+ <button class="btn secondary" onclick="toggleTheme()">☼ Theme</button>
+</div>
+
+<section id="overview" class="section active">
+ <div class="grid">
+  <div class="panel">AI Chats<div class="stat" id="chatCount">0</div></div>
+  <div class="panel">Projects<div class="stat" id="projectCount">0</div></div>
+  <div class="panel">Files<div class="stat" id="fileCount">0</div></div>
+ </div>
+ <div class="panel">
+  <h3>Welcome to OMNIXA-X</h3>
+  <p>Your AI and cloud workspace.</p>
+  <button class="btn" onclick="showSection('ai')">Open AI Studio</button>
+ </div>
+</section>
+
+<section id="workspace" class="section">
+ <div class="panel">
+  <h3>Workspace</h3>
+  <p>Start a new AI conversation.</p>
+  <button class="btn" onclick="newChat()">＋ New Chat</button>
+  <div id="chatHistory"></div>
+ </div>
+</section>
+
+<section id="ai" class="section">
+ <div class="panel">
+  <h3>OMNIXA AI</h3>
+  <div id="chatMessages"></div>
+  <textarea id="prompt" placeholder="Ask OMNIXA AI anything..."></textarea>
+  <button class="btn" onclick="sendChat()">Send Message</button>
+  <button class="btn secondary" onclick="generateImage()">Create Image</button>
+  <div id="chatStatus"></div>
+ </div>
+ <div class="panel">
+  <h3>Image Generation</h3>
+  <input id="imagePrompt" placeholder="Describe the image you want to create">
+  <button class="btn" onclick="generateImage()">Generate Image</button>
+  <div id="imageResult"></div>
+ </div>
+ <div class="panel">
+  <h3>API Center</h3>
+  <p class="small">Check whether the AI service is connected.</p>
+  <button class="btn secondary" onclick="testAI()">Test AI Connection</button>
+  <div id="apiStatus"></div>
+ </div>
+</section>
+
+<section id="cloud" class="section">
+ <div class="panel">
+  <h3>Cloud Storage</h3>
+  <input type="file" id="fileInput">
+  <button class="btn" onclick="uploadFile()">Upload File</button>
+  <div id="fileList"></div>
+ </div>
+</section>
+
+<section id="projects" class="section">
+ <div class="panel">
+  <h3>Create Project</h3>
+  <input id="projectName" placeholder="Project name">
+  <textarea id="projectDescription" placeholder="Project description"></textarea>
+  <select id="projectStatus">
+   <option>Active</option>
+   <option>Paused</option>
+   <option>Completed</option>
+  </select>
+  <button class="btn" onclick="createProject()">Create Project</button>
+ </div>
+ <div class="panel">
+  <h3>My Projects</h3>
+  <div id="projectList"></div>
+ </div>
+</section>
+
+<section id="memory" class="section">
+ <div class="panel">
+  <h3>Smart Memory</h3>
+  <p class="small">Save information that you want OMNIXA-X to use in future conversations.</p>
+  <textarea id="memoryText" placeholder="Write something to remember..."></textarea>
+  <button class="btn" onclick="saveMemory()">Save Memory</button>
+  <div id="memoryList"></div>
+ </div>
+</section>
+
+<section id="activity" class="section">
+ <div class="panel">
+  <h3>Activity Center</h3>
+  <div id="activityList"></div>
+ </div>
+</section>
+
+<section id="settings" class="section">
+ <div class="panel">
+  <h3>Account Settings</h3>
+  <div id="accountEmail"></div>
+  <button class="btn secondary" onclick="toggleTheme()">Change Theme</button>
+  <button class="btn danger" onclick="logout()">Logout</button>
+ </div>
+</section>
+
+<div id="status"></div>
+</main>
+</div>
+
+<script>
+const SUPABASE_URL="https://jfzncidfatliflsehdfa.supabase.co";
+const SUPABASE_KEY="sb_publishable_84vjZ1zwPm-YYwcE-3lczw_Hgz8vsit";
+
+const AI_ENDPOINT=SUPABASE_URL+"/functions/v1/rapid-action";
+const IMAGE_ENDPOINT=SUPABASE_URL+"/functions/v1/omnixa-image";
+
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let currentUser=null;
+let currentChatId=null;
+let messages=[];
+let chats=[];
+
+function el(id){return document.getElementById(id)}
+function setStatus(message){el("status").textContent=message}
+
+async function getToken(){
+ const {data,error}=await db.auth.getSession();
+ if(error)throw error;
+ if(!data.session)throw new Error("Please login again.");
+ return data.session.access_token;
+}
+
+async function authFetch(url,body){
+ const token=await getToken();
+ const response=await fetch(url,{
+  method:"POST",
+  headers:{
+   "Content-Type":"application/json",
+   "Authorization":"Bearer "+token,
+   "apikey":SUPABASE_KEY
+  },
+  body:JSON.stringify(body)
+ });
+ const data=await response.json();
+ if(!response.ok||data.success===false){
+  throw new Error(data.error||"Request failed.");
+ }
+ return data;
+}
+
+function showSection(id,button){
+ document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
+ el(id).classList.add("active");
+ document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
+ if(button)button.classList.add("active");
+ const titles={
+  overview:"Overview",workspace:"Workspace",ai:"AI Studio",
+  cloud:"Cloud Storage",projects:"My Projects",
+  memory:"Smart Memory",activity:"Activity Center",settings:"Settings"
+ };
+ el("pageTitle").textContent=titles[id]||id;
+ if(id==="cloud")loadFiles();
+ if(id==="projects")loadProjects();
+ if(id==="memory")loadMemories();
+ if(id==="activity")loadActivity();
+ if(id==="workspace")loadChats();
+}
+
+function toggleTheme(){
+ document.body.classList.toggle("light");
+}
+
+async function logUsage(success,model,errorMessage=""){
+ try{
+  await db.from("omnixa_usage").insert({
+   user_id:currentUser.id,
+   success,
+   model,
+   error_message:errorMessage
+  });
+ }catch(e){}
+}
+
+async function loadChats(){
+ const {data,error}=await db.from("omnixa_chats")
+  .select("*").eq("user_id",currentUser.id)
+  .order("updated_at",{ascending:false});
+ if(error){setStatus(error.message);return}
+ chats=data||[];
+ el("chatHistory").innerHTML="";
+ chats.forEach(chat=>{
+  const div=document.createElement("div");
+  div.className="item";
+  const title=document.createElement("span");
+  title.textContent=chat.title||"New Chat";
+  const open=document.createElement("button");
+  open.className="btn secondary";
+  open.textContent="Open";
+  open.onclick=()=>openChat(chat);
+  const rename=document.createElement("button");
+  rename.className="btn secondary";
+  rename.textContent="Rename";
+  rename.onclick=()=>renameChat(chat);
+  const del=document.createElement("button");
+  del.className="btn danger";
+  del.textContent="Delete";
+  del.onclick=()=>deleteChat(chat.id);
+  div.append(title,document.createElement("br"),open,rename,del);
+  el("chatHistory").appendChild(div);
+ });
+ el("chatCount").textContent=chats.length;
+}
+
+function newChat(){
+ currentChatId=null;
+ messages=[];
+ renderMessages();
+ showSection("ai");
+}
+
+function openChat(chat){
+ currentChatId=chat.id;
+ messages=Array.isArray(chat.messages)?chat.messages:[];
+ renderMessages();
+ showSection("ai");
+}
+
+async function saveChat(){
+ if(!currentUser||!messages.length)return;
+ const title=(messages.find(m=>m.role==="user")?.content||"New Chat").slice(0,45);
+ const record={
+  user_id:currentUser.id,
+  title,
+  messages,
+  updated_at:new Date().toISOString()
+ };
+ if(currentChatId){
+  const {error}=await db.from("omnixa_chats").update(record)
+   .eq("id",currentChatId).eq("user_id",currentUser.id);
+  if(error)throw error;
+ }else{
+  const {data,error}=await db.from("omnixa_chats")
+   .insert(record).select().single();
+  if(error)throw error;
+  currentChatId=data.id;
+ }
+ await loadChats();
+}
+
+async function renameChat(chat){
+ const title=prompt("Enter new chat title:",chat.title||"New Chat");
+ if(!title||!title.trim())return;
+ const {error}=await db.from("omnixa_chats")
+  .update({title:title.trim()})
+  .eq("id",chat.id).eq("user_id",currentUser.id);
+ if(error){setStatus(error.message);return}
+ loadChats();
+}
+
+async function deleteChat(id){
+ if(!confirm("Delete this chat?"))return;
+ const {error}=await db.from("omnixa_chats")
+  .delete().eq("id",id).eq("user_id",currentUser.id);
+ if(error){setStatus(error.message);return}
+ if(currentChatId===id)newChat();
+ loadChats();
+}
+
+function renderMessages(){
+ const box=el("chatMessages");
+ box.innerHTML="";
+ messages.forEach(m=>{
+  const div=document.createElement("div");
+  div.className="message "+(m.role==="user"?"user":"ai");
+  div.textContent=(m.role==="user"?"You: ":"OMNIXA AI: ")+m.content;
+  box.appendChild(div);
+ });
+ box.scrollTop=box.scrollHeight;
+}
+
+async function sendChat(){
+ const input=el("prompt");
+ const text=input.value.trim();
+ if(!text)return;
+ input.value="";
+ messages.push({role:"user",content:text});
+ renderMessages();
+ el("chatStatus").textContent="OMNIXA AI is thinking...";
+
+ try{
+  const data=await authFetch(AI_ENDPOINT,{
+   action:"chat",
+   messages:messages
+  });
+  if(!data.answer)throw new Error("AI returned no answer.");
+  messages.push({role:"assistant",content:data.answer});
+  renderMessages();
+  await saveChat();
+  await logUsage(true,data.model||"Gemini");
+  el("chatStatus").textContent="Done";
+ }catch(error){
+  el("chatStatus").textContent=error.message;
+  await logUsage(false,"Gemini",error.message);
+ }
+}
+
+async function generateImage(){
+ const promptText=el("imagePrompt").value.trim()||el("prompt").value.trim();
+ if(!promptText){el("chatStatus").textContent="Write an image description first.";return}
+ el("imageResult").textContent="Creating image...";
+ el("chatStatus").textContent="Generating image...";
+
+ try{
+  const data=await authFetch(IMAGE_ENDPOINT,{prompt:promptText,steps:4});
+  if(!data.image)throw new Error("No image returned.");
+  const img=document.createElement("img");
+  img.className="generated";
+  img.src=data.image;
+  img.alt="Generated image";
+  el("imageResult").innerHTML="";
+  el("imageResult").appendChild(img);
+  await logUsage(true,data.model||"Cloudflare FLUX");
+  el("chatStatus").textContent="Image created.";
+ }catch(error){
+  el("imageResult").textContent=error.message;
+  el("chatStatus").textContent=error.message;
+  await logUsage(false,"Cloudflare FLUX",error.message);
+ }
+}
+
+async function testAI(){
+ el("apiStatus").textContent="Testing...";
+ try{
+  const data=await authFetch(AI_ENDPOINT,{
+   action:"chat",
+   messages:[{role:"user",content:"Reply only: OMNIXA connection successful."}]
+  });
+  el("apiStatus").textContent=data.answer||"Connection successful.";
+ }catch(error){
+  el("apiStatus").textContent=error.message;
+ }
+}
+
+async function createProject(){
+ const name=el("projectName").value.trim();
+ const description=el("projectDescription").value.trim();
+ const status=el("projectStatus").value;
+ if(!name){setStatus("Enter a project name.");return}
+ const {error}=await db.from("omnixa_projects").insert({
+  user_id:currentUser.id,name,description,status
+ });
+ if(error){setStatus(error.message);return}
+ el("projectName").value="";
+ el("projectDescription").value="";
+ loadProjects();
+}
+
+async function loadProjects(){
+ const {data,error}=await db.from("omnixa_projects")
+  .select("*").eq("user_id",currentUser.id)
+  .order("created_at",{ascending:false});
+ if(error){el("projectList").textContent=error.message;return}
+ el("projectCount").textContent=(data||[]).length;
+ el("projectList").innerHTML="";
+ (data||[]).forEach(p=>{
+  const div=document.createElement("div");
+  div.className="item";
+  const title=document.createElement("strong");
+  title.textContent=p.name+" — "+p.status;
+  const desc=document.createElement("p");
+  desc.textContent=p.description||"";
+  const del=document.createElement("button");
+  del.className="btn danger";
+  del.textContent="Delete";
+  del.onclick=async()=>{
+   if(!confirm("Delete this project?"))return;
+   const {error}=await db.from("omnixa_projects").delete()
+    .eq("id",p.id).eq("user_id",currentUser.id);
+   if(error)setStatus(error.message);
+   loadProjects();
+  };
+  div.append(title,desc,del);
+  el("projectList").appendChild(div);
+ });
+}
+
+async function uploadFile(){
+ const file=el("fileInput").files[0];
+ if(!file){setStatus("Choose a file first.");return}
+ const path=currentUser.id+"/"+Date.now()+"-"+file.name;
+ const {error}=await db.storage.from("omnixa-files").upload(path,file);
+ if(error){setStatus(error.message);return}
+ el("fileInput").value="";
+ setStatus("File uploaded.");
+ loadFiles();
+}
+
+async function loadFiles(){
+ const {data,error}=await db.storage.from("omnixa-files")
+  .list(currentUser.id,{limit:100,sortBy:{column:"name",order:"desc"}});
+ if(error){el("fileList").textContent=error.message;return}
+ el("fileCount").textContent=(data||[]).length;
+ el("fileList").innerHTML="";
+ (data||[]).forEach(file=>{
+  const path=currentUser.id+"/"+file.name;
+  const div=document.createElement("div");
+  div.className="item";
+  const name=document.createElement("span");
+  name.textContent=file.name;
+  const download=document.createElement("button");
+  download.className="btn secondary";
+  download.textContent="Download";
+  download.onclick=async()=>{
+   const {data,error}=await db.storage.from("omnixa-files").download(path);
+   if(error){setStatus(error.message);return}
+   const url=URL.createObjectURL(data);
+   const a=document.createElement("a");
+   a.href=url;a.download=file.name;a.click();
+   URL.revokeObjectURL(url);
+  };
+  const del=document.createElement("button");
+  del.className="btn danger";
+  del.textContent="Delete";
+  del.onclick=async()=>{
+   if(!confirm("Delete this file?"))return;
+   const {error}=await db.storage.from("omnixa-files").remove([path]);
+   if(error)setStatus(error.message);
+   loadFiles();
+  };
+  div.append(name,document.createElement("br"),download,del);
+  el("fileList").appendChild(div);
+ });
+}
+
+async function saveMemory(){
+ const memory=el("memoryText").value.trim();
+ if(!memory)return;
+ const {error}=await db.from("omnixa_memories").insert({
+  user_id:currentUser.id,memory
+ });
+ if(error){setStatus(error.message);return}
+ el("memoryText").value="";
+ loadMemories();
+}
+
+async function loadMemories(){
+ const {data,error}=await db.from("omnixa_memories")
+  .select("*").eq("user_id",currentUser.id)
+  .order("created_at",{ascending:false});
+ if(error){el("memoryList").textContent=error.message;return}
+ el("memoryList").innerHTML="";
+ (data||[]).forEach(item=>{
+  const div=document.createElement("div");
+  div.className="item";
+  const text=document.createElement("p");
+  text.textContent=item.memory;
+  const del=document.createElement("button");
+  del.className="btn danger";
+  del.textContent="Delete";
+  del.onclick=async()=>{
+   if(!confirm("Delete this memory?"))return;
+   const {error}=await db.from("omnixa_memories").delete()
+    .eq("id",item.id).eq("user_id",currentUser.id);
+   if(error)setStatus(error.message);
+   loadMemories();
+  };
+  div.append(text,del);
+  el("memoryList").appendChild(div);
+ });
+}
+
+async function loadActivity(){
+ const {data,error}=await db.from("omnixa_usage")
+  .select("*").eq("user_id",currentUser.id)
+  .order("created_at",{ascending:false}).limit(50);
+ if(error){el("activityList").textContent=error.message;return}
+ el("activityList").innerHTML="";
+ (data||[]).forEach(item=>{
+  const div=document.createElement("div");
+  div.className="item";
+  div.textContent=(item.success?"Successful":"Failed")+" — "+(item.model||"AI")+" — "+new Date(item.created_at).toLocaleString();
+  el("activityList").appendChild(div);
+ });
+}
+
+async function logout(){
+ await db.auth.signOut();
+ window.location.href="index.html";
+}
+
+async function startApp(){
+ const {data,error}=await db.auth.getSession();
+ if(error||!data.session){
+  window.location.href="index.html";
+  return;
+ }
+ currentUser=data.session.user;
+ const displayName=currentUser.user_metadata?.display_name||currentUser.email;
+ el("welcome").textContent="Welcome, "+displayName;
+ el("accountEmail").textContent="Signed in as: "+currentUser.email;
+ await loadChats();
+ await loadProjects();
+ await loadFiles();
+}
+
+db.auth.onAuthStateChange((event,session)=>{
+ if(event==="SIGNED_OUT")window.location.href="index.html";
+});
+
+startApp();
+</script>
+</body>
+</html>
