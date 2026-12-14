@@ -783,7 +783,18 @@ async function startApp(){
   loadFiles()
  ]);
 }
-
 db.auth.onAuthStateChange((event,session)=>{
  if(event==="SIGNED_OUT"){
-  wi
+  window.location.href="index.html";
+  return;
+ }
+
+ if(event==="SIGNED_IN"&&session&&!appStarted){
+  setTimeout(()=>startApp(),0);
+ }
+});
+
+startApp();
+</script>
+</body>
+</html>
