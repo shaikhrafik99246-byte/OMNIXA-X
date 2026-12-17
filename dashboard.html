@@ -198,3 +198,80 @@ async function loadMemories(){
  if(error){$("memoryList").textContent="Could not load memories: "+error.message;$("memoryCount").textContent="—";return}
  memories=data||[];$("memoryCount").textContent=memories.length;
  $("memoryList").innerHTML=memories.map(m=>`<div class="item"><div>${escapeHtml(m[MEMORY_TEXT_COLUMN]||m.m
+async function loadMemories() {
+  const { data, error } = await db
+    .from(MEMORY_TABLE)
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    $("memoryList").textContent = error.message;
+    $("memoryCount").textContent = "—";
+    return;
+  }
+
+  memories = data || [];
+  $("memoryCount").textContent = memories.length;
+
+  $("memoryList").innerHTML = memories.map(m => `
+    <div class="item">
+      <div>${escapeHtml(m.memory || "Saved memory")}</div>
+      <button class="danger" onclick="deleteMemory('${m.id}')">
+        Delete
+      </button>
+    </div>
+  `).join("") || '<p class="muted">No memories saved yet.</p>';
+}
+
+$("memoryForm").onsubmit = async e => {
+  e.preventDefault();
+  const value = $("memoryText").value.trim();
+  if (!value) return;
+
+  $("saveMemoryBtn").disabled = true;
+
+  const { error } = await db.from(MEMORY_TABLE).insert({
+    user_id: currentUser.id,
+    memory: value
+  });
+
+  $("saveMemoryBtn").disabled = false;
+
+  if (error) {
+    $("memoryStatus").textContent = "Save failed: " + error.message;
+    return;
+  }
+
+  $("memoryText").value = "";
+  $("memoryStatus").textContent = "Memory saved.";
+  log("Saved a memory");
+  await loadMemories();
+};
+
+window.deleteMemory = async id => {
+  if (!confirm("Delete this memory?")) return;
+
+  const { error } = await db
+    .from(MEMORY_TABLE)
+    .delete()
+    .eq("id", id);
+
+  if (error) {
+    alert(error.message);
+  } else {
+    await loadMemories();
+  }
+};
+
+$("themeBtn").onclick = () => {
+  document.body.classList.toggle("light");
+  $("themeBtn").textContent =
+    document.body.classList.contains("light")
+      ? "Dark mode"
+      : "Light mode";
+};
+
+init();
+</script>
+</body>
+</html>
