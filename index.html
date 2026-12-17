@@ -1,0 +1,73 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OMNIXA-X | The Infrastructure of Tomorrow</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#080d19;color:#f5f7ff;display:grid;place-items:center;min-height:100vh;padding:20px}
+.card{width:100%;max-width:410px;background:#111a2d;border:1px solid #263754;border-radius:20px;padding:28px}
+h1{text-align:center;letter-spacing:2px;margin-bottom:5px}
+.sub{text-align:center;color:#9baac4;font-size:12px;margin-bottom:28px}
+input{width:100%;padding:14px;margin:8px 0;border:1px solid #354563;border-radius:10px;background:#0a1222;color:white;font-size:15px}
+button{width:100%;padding:14px;border:0;border-radius:10px;background:#6478ff;color:white;font-weight:bold;font-size:15px;margin-top:12px}
+.secondary{background:#24334e}
+#message{text-align:center;color:#aab8d5;font-size:13px;min-height:20px}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>OMNIXA-X</h1>
+<div class="sub">THE INFRASTRUCTURE OF TOMORROW</div>
+<h2 id="heading">Welcome Back</h2>
+<input id="email" type="email" placeholder="Email address" autocomplete="email">
+<input id="password" type="password" placeholder="Password" autocomplete="current-password">
+<button id="mainBtn" onclick="authenticate('login')">Login</button>
+<button class="secondary" onclick="authenticate('signup')">Create Account</button>
+<p id="message"></p>
+</div>
+
+<script type="module">
+import { createClient } from
+'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const SUPABASE_URL = 'https://jfzncidfatliflsehdfa.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_84vjZ1zwPm-YYwcE-3lczw_Hgz8vsit';
+
+const supabase = createClient(SUPABASE_URL,SUPABASE_KEY);
+const message = document.getElementById('message');
+
+async function authenticate(mode){
+ const email=document.getElementById('email').value.trim();
+ const password=document.getElementById('password').value;
+ if(!email || !password){
+  message.textContent='Enter email and password.';
+  return;
+ }
+ message.textContent='Please wait...';
+ try{
+  let result;
+  if(mode==='signup'){
+   result=await supabase.auth.signUp({email,password});
+  }else{
+   result=await supabase.auth.signInWithPassword({email,password});
+  }
+  if(result.error) throw result.error;
+  if(mode==='signup' && !result.data.session){
+   message.textContent='Account created. Check email if confirmation is required.';
+   return;
+  }
+  location.href='dashboard.html';
+ }catch(error){
+  message.textContent=error.message || 'Authentication failed.';
+ }
+}
+window.authenticate=authenticate;
+
+const {data}=await supabase.auth.getSession();
+if(data.session) location.href='dashboard.html';
+</script>
+</body>
+</html>
