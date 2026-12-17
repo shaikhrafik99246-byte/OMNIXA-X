@@ -218,3 +218,103 @@ window.deleteFile = async encoded => {
     await loadFiles();
   }
 };
+window.downloadFile = async encoded => {
+  const name = decodeURIComponent(encoded);
+  const path = `${currentUser.id}/${name}`;
+
+  const { data, error } = await db.storage
+    .from("omnixa-files")
+    .createSignedUrl(path, 60);
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  window.open(data.signedUrl, "_blank", "noopener");
+};
+
+const MEMORY_TABLE = "omnixa_memories";
+const MEMORY_TEXT_COLUMN = "memory";
+
+async function loadMemories() {
+  if (!currentUser) return;
+
+  $("memoryList").textContent = "Loading memories...";
+
+  const { data, error } = await db
+    .from(MEMORY_TABLE)
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    $("memoryList").textContent = error.message;
+    $("memoryCount").textContent = "—";
+    return;
+  }
+
+  memories = data || [];
+  $("memoryCount").textContent = memories.length;
+
+  $("memoryList").innerHTML = memories.map(m => `
+    <div class="item">
+      <div>${escapeHtml(m.memory || "Saved memory")}</div>
+      <button class="danger" onclick="deleteMemory('${m.id}')">
+        Delete
+      </button>
+    </div>
+  `).join("") || '<p class="muted">No memories saved yet.</p>';
+}
+
+$("memoryForm").onsubmit = async e => {
+  e.preventDefault();
+
+  const value = $("memoryText").value.trim();
+  if (!value || !currentUser) return;
+
+  $("saveMemoryBtn").disabled = true;
+
+  try {
+    const { error } = await db.from(MEMORY_TABLE).insert({
+      user_id: currentUser.id,
+      memory: value
+    });
+
+    if (error) throw error;
+
+    $("memoryText").value = "";
+    $("memoryStatus").textContent = "Memory saved.";
+    log("Saved a memory");
+    await loadMemories();
+  } catch (error) {
+    $("memoryStatus").textContent = "Save failed: " + error.message;
+  } finally {
+    $("saveMemoryBtn").disabled = false;
+  }
+};
+
+window.deleteMemory = async id => {
+  if (!confirm("Delete this memory?")) return;
+
+  const { error } = await db
+    .from(MEMORY_TABLE)
+    .delete()
+    .eq("id", id);
+
+  if (error) alert(error.message);
+  else await loadMemories();
+};
+
+$("themeBtn").onclick = () => {
+  document.body.classList.toggle("light");
+
+  $("themeBtn").textContent =
+    document.body.classList.contains("light")
+      ? "Dark mode"
+      : "Light mode";
+};
+
+init();
+</script>
+</body>
+</html>
